@@ -398,3 +398,26 @@ body.studioMode .studioActions{display:contents}
  #sBar:has(#sExchange:not([hidden])) button{padding-inline:4px}
  #sBar:has(#sExchange:not([hidden])) button[data-tool=clip] span{display:none}
 }
+/* Local subject selection and inspection */
+.sPointList{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.sPointList button{padding:5px 7px;min-width:34px;min-height:31px;font-size:12px;font-variant-numeric:tabular-nums;border:1px solid transparent;border-radius:8px}
+.sPointList .plus,[data-action=aiMode][data-value=add][aria-pressed=true]{color:#05664f;background:#e1f5ef}
+.sPointList .minus,[data-action=aiMode][data-value=remove][aria-pressed=true]{color:#ba321e;background:#ffeae5}
+.sPointList .paused{color:#757881;background:#eee;text-decoration:line-through}
+.sPointList [aria-pressed=true],.sGrid [data-action=aiMode][aria-pressed=true]{border-color:currentColor}
+.sBusy,.sAdvise{font-size:12px;border-radius:8px;padding:8px 10px;line-height:1.55}
+.sBusy{color:#445468;background:#f2f6fa}
+.sAdvise{margin-top:10px;background:#fff2df;color:#864618}
+.sAdvise button{font-size:12px;padding:0 6px}
+.sBusy .link{flex-shrink:0}
+#sPanel .sReturn{padding:10px 0;border-bottom:1px solid var(--line);font-size:12px}
+#sPanel [data-action=aiToEdge]{border-color:#f7d8cb;color:#af431f;background:#fff8f4}
+#sPanel [data-action=aiPeek]{touch-action:none;user-select:none;-webkit-touch-callout:none}
+#sPanel [data-action=aiPeek]:active{background:#ffede7;color:#bc411b}
+#sOverlay [data-aiframe],#sOverlay [data-aipoint]{cursor:grab;pointer-events:all}
+#sPending button:disabled{opacity:.52}
+#sPanel .sGroup:has([data-action=aiMode]) .sGrid:has([data-action=aiUndo]){margin-top:10px}
+#sPanel .sChips:has([data-action=variant]){flex-wrap:wrap}
+@media (pointer:coarse){
+ #sPanel .sPointList button,#sPanel [data-action^=ai],#sPanel [data-action^=local],#sPanel [data-action=base],#sPanel [data-action=variant],#sPanel [data-action=nativeView],#sPanel [data-action$=AI],#sPanel [data-action=confirm],#sPanel [data-action=cancel],#sPending button{min-height:44px;min-width:44px}
+}

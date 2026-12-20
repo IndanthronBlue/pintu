@@ -76,7 +76,31 @@ function combined(t,list){
   }
   return m;
 }
+// Browsers round the sampling grid for a rotated bitmap relative to the
+// drawing surface. Use the same small source-aligned surfaces at 100% in
+// the inspector and in the isolated PNG, regardless of pan or strip size.
+function blitRotatedNative(g,t,l,source){
+  if(Math.abs(l.w*t.sx-source.width)>.00001||Math.abs(l.h*t.sy-source.height)>.00001)return false;
+  const b=bounds(corners(l)),w=Math.ceil(b.w*t.sx-1e-6),h=Math.ceil(b.h*t.sy-1e-6);
+  const left=l.x*t.sx-w/2-t.ox,top=l.y*t.sy-h/2-t.oy;
+  const dx=Math.round(left),dy=Math.round(top);
+  if(Math.abs(dx-left)>.00001||Math.abs(dy-top)>.00001)return false;
+  const step=512,c=t.nativeTile??=buffer(step,step),ctx=c.getContext('2d');
+  ctx.imageSmoothingQuality='high';
+  const pose={...l,x:w/2,y:h/2,w:source.width,h:source.height};
+  g.save();g.resetTransform();
+  for(let y=Math.max(0,Math.floor(-dy/step)*step);y<Math.min(h,t.h-dy);y+=step){
+    for(let x=Math.max(0,Math.floor(-dx/step)*step);x<Math.min(w,t.w-dx);x+=step){
+      ctx.resetTransform();ctx.clearRect(0,0,step,step);
+      photoTransform(ctx,{sx:1,sy:1,ox:x,oy:y},pose);
+      ctx.drawImage(source,0,0,1,1);
+      g.drawImage(c,x+dx,y+dy);
+    }
+  }
+  g.restore();return true;
+}
 function blit(g,t,l,source){
+  if(t.sources&&(t.solo||t.inspect)&&l.r%90&&blitRotatedNative(g,t,l,source))return;
   g.save();photoTransform(g,t,l);
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality=t.sources?'high':'medium';
   g.drawImage(source,0,0,1,1);g.restore();
@@ -153,22 +177,32 @@ function paintPhoto(t,l,base=false){
   if(!inTile(bounds(corners(l)),t))return;
   const src=originalFor(l.key,t);
   if(!src)return;
-  const check=t.inspect&&active()===l;
-  const edges=check&&showBase==='original'?[]:[...(t.solo?[]:constraints(l.region)),...l.cuts.map(e=>({e}))];
-  const preview=t.live&&draftAI&&draftAI.layer===l.id;
-  const matting=!(check&&showBase==='original')&&(preview||l.mask||l.strokes.length);
-  const opacity=t.solo?1:l.opacity/100;
+  const check=t.inspect&&(active()===l||t.extra===l);
+  const original=check&&showBase==='original',channels=check&&['mask','diff'].includes(showBase);
+  const edges=original?[]:[...(t.solo?[]:constraints(l.region)),...l.cuts.map(e=>({e}))];
+  const draft=t.live&&check&&draftAI&&(!draftAI.create||t.extra===l||showBase!=='scene')?draftAI:null;
+  const preview=draftPreview(draft);
+  const matting=!original&&(preview||l.mask||l.strokes.length||l.repairs?.length);
+  const opacity=t.solo||original||channels?1:l.opacity/100;
   const {w,h,g}=t;
-  if(!edges.length&&!matting&&!l.light&&!l.temp&&!base){
+  if(!edges.length&&!matting&&!l.light&&!l.temp&&!base&&!channels){
     g.globalAlpha=opacity;blit(g,t,l,src);g.globalAlpha=1;return;
   }
-  if(!t.solo&&l.region&&!inTile(areaBox(l.region),t))return;
+  if(!original&&!t.solo&&l.region&&!inTile(areaBox(l.region),t))return;
   const c=t.lc??=buffer(w,h),ctx=c.getContext('2d');
   ctx.resetTransform();ctx.clearRect(0,0,w,h);blit(ctx,t,l,src);
   const raw=ctx.getImageData(0,0,w,h),p=raw.data;
   if(ctx.isContextLost?.())throw Error('图层内存不足，请释放部分内存后重试');
-  if(matting)applyMask(t,l,p,preview);
-  tone(p,l);
+  if(channels){
+    const old=showBase==='diff'&&draft?p.slice():null;
+    if(old)applyMask(t,l,old,comparisonMask(draft));
+    if(matting)applyMask(t,l,p,showBase==='diff'&&draft?.kind==='select'&&draft.options.length?
+      {mask:draft.options[draft.index],clean:!draft.keep||draft.raw||draft.create}:showBase==='diff'&&draft?.kind==='local'?{...draft.input,local:draft}:preview);
+    inspectChannels(p,old);
+  }else{
+    if(matting)applyMask(t,l,p,preview);
+    if(!original)tone(p,l);
+  }
   const a=combined(t,edges);
   if(base||a?.mid){
     const levels=a?.mid?sourceBands(t,l,src,Math.max(...edges.filter(({e})=>e.mode==='multi').map(({e})=>e.width))):null;
@@ -250,9 +284,12 @@ function watermarks(t){
 function* composition(t){
   const check=t.inspect&&active()&&showBase!=='scene';
   try{
+    if(t.live&&draftAI?.create&&draftPreview(draftAI)){
+      t.extra={...active(),group:'',base:false,cuts:[],region:'',label:undefined};
+    }
     if(check||t.solo){
-      if(check&&['dark','white'].includes(showBase)){t.g.fillStyle=showBase==='white'?'#ffffff':'#25262b';t.g.fillRect(0,0,t.w,t.h)}
-      const l=t.solo||active();
+      if(check&&['dark','white','mask','diff'].includes(showBase)){t.g.fillStyle=showBase==='white'?'#ffffff':showBase==='mask'?'#000000':'#25262b';t.g.fillRect(0,0,t.w,t.h)}
+      const l=t.solo||t.extra||active();
       if(l.key)yield l.key;
       paintPhoto(t,l);if(t.solo)for(const e of l.cuts)outline(t,e,'',l);return;
     }
@@ -261,6 +298,7 @@ function* composition(t){
     if(D.bg.visible&&D.bg.type==='photo')paintLabel(t,D.bg.photo);
     const intersects=l=>l.key&&inTile(bounds(corners(l)),t)&&(!l.region||inTile(areaBox(l.region),t));
     const ordered=D.layers.filter(visible).reverse();
+    if(t.extra)ordered.push(t.extra);
     for(const l of ordered)if(l.base&&intersects(l)){yield l.key;paintPhoto(t,l,true)}
     mergeBase(t,t.base);t.base=null;
     for(const l of ordered)if(l.base)for(const e of l.cuts)outline(t,e,l.region,l);
@@ -283,7 +321,7 @@ function* composition(t){
     if(D.logo.on&&D.logo.key)yield D.logo.key;
     watermarks(t);
   }finally{
-    t.cache.clear();for(const c of [t.mc,t.lc,t.ac,t.gc])if(c)c.width=1;
+    t.cache.clear();for(const c of [t.mc,t.lc,t.ac,t.gc,t.nativeTile])if(c)c.width=1;
   }
 }
 function renderTile(t){for(const key of composition(t)){/* preview images are resident */}}

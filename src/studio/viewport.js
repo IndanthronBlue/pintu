@@ -1,4 +1,7 @@
 let fitK=1,spaceHeld=false,queued=0,paintError='',movingGroup=false,addingEdge=false;
+// Keep preview compositing on the same Canvas2D path as export. A GPU to
+// CPU switch midway through an A/B comparison can change rounded colours.
+screen.getContext('2d',{willReadFrequently:true});
 const unit=()=>fitK*scale;
 function layout(){
   if(root.hidden)return;
@@ -9,9 +12,9 @@ function layout(){
   Object.assign(paper.style,{width:wp+'px',height:hp+'px',left:((w-wp)/2+pan.x)+'px',top:((h-hp)/2+pan.y)+'px'});
   $('sScale').textContent=Math.round(scale*100)+'%';
 }
-function resetView(){scale=1;pan=pt(0,0);layout();refreshPaper()}
+function resetView(){if(inspection){releaseInspection(false);showPanel()}scale=1;pan=pt(0,0);layout();refreshPaper()}
 function zoomView(k,p=center()){
-  const old=unit();scale=clamp(scale*k,.15,32);
+  const old=unit();scale=clamp(scale*k,.15,inspection?Math.max(64,scale*1.1):32);
   pan=plus(pan,mul(minus(p,center()),old-unit()));layout();refreshPaper();
 }
 function pointer(e){
@@ -36,24 +39,34 @@ function refreshPaper(){
   queued=requestAnimationFrame(()=>{
     queued=0;if(root.hidden)return;
     const liveEdit=!!draw||!!edit;
-    const dpr=Math.min(devicePixelRatio,2),maxPixels=liveEdit?850000:3000000;
+    if(inspection&&(inspection.owner!==active()||inspection.asset!==picStore.get(active()?.key)))releaseInspection();
+    const native=inspection?.src;
+    const dpr=native?1:Math.min(devicePixelRatio,2),maxPixels=liveEdit?850000:3000000;
     const k=Math.min(unit()*dpr,Math.sqrt(maxPixels/(D.w*D.h)),4096/Math.max(D.w,D.h));
     const w=Math.max(1,Math.round(D.w*k)),h=Math.max(1,Math.round(D.h*k));
     // At high zoom use a window into the full-resolution image for inspecting details.
     const maxW=Math.max(1,Math.round(board.clientWidth*dpr)),maxH=Math.max(1,Math.round(board.clientHeight*dpr));
-    const pixelK=Math.min(unit()*dpr,Math.max(liveEdit?1:2,k),Math.sqrt(4e6/Math.max(1,board.clientWidth*board.clientHeight))*unit());
-    const fullW=Math.max(1,Math.round(D.w*pixelK)),fullH=Math.max(1,Math.round(D.h*pixelK));
-    const win=scale>1.3&&pixelK>k*1.12&&!liveEdit;
+    const pixelK=native?unit():Math.min(unit()*dpr,Math.max(liveEdit?1:2,k),Math.sqrt(4e6/Math.max(1,board.clientWidth*board.clientHeight))*unit());
+    const fullW=Math.max(1,native?D.w*pixelK:Math.round(D.w*pixelK)),fullH=Math.max(1,native?D.h*pixelK:Math.round(D.h*pixelK));
+    const win=native||scale>1.3&&pixelK>k*1.12&&!liveEdit;
     const W=win?fullW:w,H=win?fullH:h;
-    const tw=win?Math.min(W,maxW+2):W,th=win?Math.min(H,maxH+2):H;
-    const ox=win?clamp(Math.round((W-tw)/2-pan.x*pixelK/unit()),0,W-tw):0,oy=win?clamp(Math.round((H-th)/2-pan.y*pixelK/unit()),0,H-th):0;
+    const tw=win?Math.min(Math.ceil(W),maxW+2):W,th=win?Math.min(Math.ceil(H),maxH+2):H;
+    let ox=win?clamp(Math.round((W-tw)/2-pan.x*pixelK/unit()),0,Math.max(0,W-tw)):0,oy=win?clamp(Math.round((H-th)/2-pan.y*pixelK/unit()),0,Math.max(0,H-th)):0;
+    if(native){
+      // Match the exact pixel centres of the isolated PNG, even when the
+      // layer has a fractional position or an odd number of source pixels.
+      const l=active(),b=bounds(corners(l));
+      const x=l.x*pixelK-Math.ceil(b.w*pixelK-1e-6)/2,y=l.y*pixelK-Math.ceil(b.h*pixelK-1e-6)/2;
+      ox=x+Math.round(ox-x);oy=y+Math.round(oy-y);
+    }
     Object.assign(screen.style,{width:tw/W*100+'%',height:th/H*100+'%',left:ox/W*100+'%',top:oy/H*100+'%'});
     let labelBox;
     const addCut=pending&&!pending.isSplit&&active();
     if(addCut)addCut.cuts.push(pending.e);
     try{
       const t=tileOf(screen,tw,th,ox,oy,W,H,{inspect:true,live:true,coarse:liveEdit});
-      renderTile(t);
+      if(native)t.sources=new Map([[active().key,native]]);
+      paintInspection(t);
       if(panel==='label')labelBox=t.labelPlans?.get(current());
       if(showGhost&&panel==='ai'&&active()&&picStore.has(active().key)&&!draftAI){
         t.g.globalAlpha=.22;blit(t.g,t,active(),picStore.get(active().key).preview);t.g.globalAlpha=1;
@@ -112,7 +125,7 @@ function decorate(labelBox){
   const l=current(),w=D.w*unit(),h=D.h*unit();
   const empty=!D.layers.length&&!D.splits.r&&D.bg.type==='solid'&&D.bg.color==='#ffffff'&&D.bg.visible&&!D.text.on&&!D.logo.on;
   $('sWelcome').hidden=!empty||tool==='split'||panel==='edge'||draw||pending||focusBg||scale!==1;
-  board.style.cursor=spaceHeld||tool==='pan'?'grab':aiTool||['split','clip'].includes(tool)?'crosshair':l&&tool!=='move'?'move':'default';
+  board.style.cursor=spaceHeld||tool==='pan'||draftAI?.hideMarks?'grab':aiTool||draftAI||['split','clip'].includes(tool)?'crosshair':l&&tool!=='move'?'move':'default';
   let s=`<defs>${regionClip('')}${[...Object.keys(D.splits),...leaves()].map(regionClip).join('')}</defs><g fill="none" stroke-linejoin="round" stroke-linecap="round">`;
   const isSplitting=tool==='split',d=draw?.type==='create'?draw:null;
   if(panel==='edge'&&isSplitting){
@@ -150,10 +163,12 @@ function decorate(labelBox){
     const b=bounds([draw.start,draw.end]);
     s+=`<rect x="${b.x*unit()}" y="${b.y*unit()}" width="${b.w*unit()}" height="${b.h*unit()}" fill="#ed663529" stroke="#ed6635" stroke-dasharray="6 2" stroke-width="2"/>`;
   }
+  if(draftAI)s+=selectionGraphic(draftAI);
   overlay.innerHTML=s+'</g>'+exchangeGraphic();
   const hint=$('sHint'),pendingBar=$('sPending');
   let message='';
-  if(showGhost&&panel==='ai')message='正在叠显原片参考 · 仅供修边，不会导出';
+  if(draftAI)message=promptHint(draftAI);
+  else if(showGhost&&panel==='ai')message='正在叠显原片参考 · 仅供修边，不会导出';
   else if(pending)message=pending.isSplit?'将端点拉到边缘，确认后分区':'点选要保留的部分，可拖动端点调整';
   else if(aiTool)message=({point:'点一下目标，建议点在主体中央',box:'框住一只鸟或其他主体，尽量贴近轮廓',keep:'画笔保留 · 可切换底色检查',erase:'画笔擦除 · 可随时撤销'})[aiTool];
   else if(movingGroup&&l?.group)message='整组移动 · 点选单层退出';
@@ -165,7 +180,7 @@ function decorate(labelBox){
   pendingBar.hidden=!pending&&!draftAI;
   if(!pendingBar.hidden){
     const html=pending?(pending.isSplit?btn('extend','延伸到边缘'):btn('invert','反选','FlipHorizontal2'))+btn('cancel','取消')+btn('confirm',pending.isSplit?'确认分割':'保留选中部分'):
-      '抠图预览'+btn('compare',showBase==='original'?'查看结果':'查看原图')+btn('cancel','取消')+btn('confirm',draftAI?.create?'添加为新图层':'应用抠图');
+      draftBar(draftAI);
     if(pendingBar.innerHTML!==html)pendingBar.innerHTML=html;
   }
 }
@@ -176,11 +191,12 @@ function startPointer(ev){
   const clicked=ev.pointerId;
   ev.preventDefault();flushField();
   function begin(type,extras={}){
-    draw={type,clicked,start:p,client:pt(ev.clientX,ev.clientY),end:p,before:take(),...extras};
+    draw={type,clicked,start:p,client:pt(ev.clientX,ev.clientY),end:p,before:type.startsWith('ai')||type==='pan'?null:take(),...extras};
     board.setPointerCapture(clicked);
   }
   if(spaceHeld||tool==='pan'||ev.button===1){begin('pan',{pan:{...pan}});return}
-  if(draftAI){selectCandidate(p);return}
+  if(draftAI){startDraftPointer(draftAI,p,target,begin);return}
+  if(inspection&&!aiTool){begin('pan',{pan:{...pan}});return}
   if((!addingEdge||pending)&&(handle?.startsWith('point')||edgeHit&&panel==='edge'&&(!pending||pending.e.id===edgeHit))){
     if(edgeHit&&!pending)edgeId=edgeHit;
     const e=currEdge(),key=pending?.isSplit?pending.key:findSplit(e?.id);
@@ -203,8 +219,8 @@ function startPointer(ev){
     }
     return;
   }
-  if(aiTool&&active()&&!locked(active())&&inBoard(p)){
-    if(aiTool==='point'){startAI('point',[p]);return}
+  if(aiTool&&canSwapPhoto(active())&&inBoard(p)){
+    if(aiTool==='point'){begin('aiTap',{mode:'first',pan:{...pan}});return}
     if(aiTool==='box'){begin('box');return}
     begin('brush');startBrush(p);refreshPaper();return;
   }
@@ -263,9 +279,10 @@ function movePointer(ev){
   const d=draw,l=d.l,src=d.src;
   d.end=p;
   const delta=minus(p,d.start);
-  const threshold=d.fromRegion?(ev.pointerType==='touch'?7:4):2;
+  const threshold=d.fromRegion||d.type==='aiTap'||d.type==='aiMark'?(ev.pointerType==='touch'?7:4):2;
   if(!d.moved&&dist(d.client,pt(ev.clientX,ev.clientY))<threshold)return;
   d.moved=true;
+  if(d.type.startsWith('ai')){moveDraftPointer(d,p,ev);return}
   if(regionDrag(d,p,ev))return;
   switch(d.type){
     case 'pan':pan=plus(d.pan,minus(pt(ev.clientX,ev.clientY),d.client));layout();break;
@@ -315,6 +332,7 @@ function finishPointer(ev){
   if(draw.type!=='pan')movePointer(ev);
   const d=draw;draw=null;
   if(board.hasPointerCapture(ev.pointerId))board.releasePointerCapture(ev.pointerId);
+  if(d.type.startsWith('ai')){finishDraftPointer(d);return}
   if(d.fromRegion&&d.crossed){
     hoverRegion();
     if(!swapRegions(d.fromRegion,d.toRegion,d.before))update();
@@ -338,7 +356,8 @@ function cancelPointer(){
   const d=draw;draw=null;
   if(board.hasPointerCapture(d.clicked))board.releasePointerCapture(d.clicked);
   if(d.type==='edge'&&pending)pending.e=d.src;
-  else if(d.type==='pan'){pan=d.pan;layout()}
+  else if(d.type==='pan'||d.type==='aiTap'){pan=d.pan;layout()}
+  else if(d.type.startsWith('ai')){refreshPaper();return}
   else{D=d.before.d;invalidate();sel=d.before.sel;focusBg=d.before.focusBg;region=d.before.region;edgeId=d.before.edgeId}
   update();
 }

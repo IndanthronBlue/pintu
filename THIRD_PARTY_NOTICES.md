@@ -14,6 +14,10 @@
 
 模型权重按来源文件原样分发。[模型清单](src/studio/models.json)记录了文件名、字节数和 SHA-256。[ai/LICENSES.txt](ai/LICENSES.txt)包含模型来源、Apache License 2.0 全文及运行库声明。在线部署时请保留该文件，离线编辑器会将它一并内嵌。
 
+## 用户自行选择的实验模型
+
+「只修这里」可在本机识别特定版本的 ViTMatte Small Composition-1k 量化 ONNX 文件。仓库、网站和离线构建均不包含该权重，编辑器也不会自动请求或分发它。原模型见 [HUST-VL/ViTMatte](https://github.com/hustvl/ViTMatte)，转换文件的身份信息见[本地导入模块](src/studio/enhancement.js)。文件校验只确认版本，不授予使用或再分发权。请仅选择自己有权使用的文件，遵守原模型、转换文件及相关数据的适用条款。
+
 ## 摄影作品与教程
 
 摄影作品 © IndanthronBlue。公开示例仅含三张去除元数据的缩图。摄影作品及其缩图、界面截图中的摄影内容、教程视频、封面、章节缩略图、旁白、字幕、跟练内容和水印图案均不随代码授予 MIT 许可。教程播放器与导航的程序代码适用 MIT。

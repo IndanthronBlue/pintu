@@ -45,7 +45,7 @@ function swapRegions(from,to,before=null){
   const here=photoForRegion(a,to),there=b&&photoForRegion(b,from);
   const saved=before||take();
   if(b){
-    const attrs=['key','name','auto','mask','strokes','detail','feather','grow','light','temp','fringe','opacity','label'];
+    const attrs=['key','name','auto','mask','strokes','repairs','detail','feather','grow','light','temp','fringe','opacity','label'];
     for(const k of attrs){
       const temp=a[k];a[k]=b[k];b[k]=temp;
       if(a[k]===undefined)delete a[k];

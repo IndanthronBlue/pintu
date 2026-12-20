@@ -2,7 +2,7 @@
 // masks live outside the document, so undo never copies decoded bitmaps.
 const studio=(()=>{
 const root=$('studio'),board=$('sBoard'),paper=$('sPaper'),screen=$('sCanvas'),overlay=$('sOverlay');
-const picStore=new Map(),maskStore=new Map(),past=[],next=[],actions={};
+const picStore=new Map(),maskStore=new Map(),repairStore=new Map(),past=[],next=[],actions={};
 let serial=0;
 function id(prefix='i'){return prefix+(++serial).toString(36)+'_'+Math.random().toString(36).slice(2,8)}
 function project(){
@@ -83,29 +83,43 @@ function revert(s){
 function undo(redo=false){
   if(activeTask)return;
   if(draw){cancelPointer();return}
-  if(pending||draftAI){cancelPending();return}
+  if(draftAI){draftUndo(redo);return}
+  if(pending){cancelPending();return}
   flushField();const from=redo?next:past,to=redo?past:next;
   if(!from.length)return;
   to.push(take());changed=true;revert(from.pop());
 }
 function historyUI(){
   $('sUndo').disabled=!past.length&&!pending&&!draftAI&&!edit;
-  $('sRedo').disabled=!next.length||!!pending||!!draftAI;
+  $('sRedo').disabled=draftAI?!draftAI.forward.length:!next.length||!!pending;
 }
 function collectAssets(){
-  const media=new Set(),masks=new Set();
+  // Keep the normal 50-step history for light edits. Repeated replacement
+  // of large local results also has a byte budget, independent of step count.
+  if(past.length>2&&repairBytes(repairStore.keys())>repairBudget*1.5){
+    const keys=repairKeys(D);
+    for(let i=past.length-1;i>=0;i--){
+      for(const k of repairKeys(past[i].d))keys.add(k);
+      if(i<past.length-2&&repairBytes(keys)>repairBudget*1.5){past.splice(0,i+1);break}
+    }
+  }
+  const media=new Set(),masks=new Set(),repairs=new Set();
   for(const d of [D,...past.map(x=>x.d),...next.map(x=>x.d)]){
     for(const k of d.tray)media.add(k);
     media.add(d.bg.photo?.key);media.add(d.logo.key);
     for(const l of d.layers){media.add(l.key);masks.add(l.mask)}
+    for(const key of repairKeys(d))repairs.add(key);
   }
-  for(const [k,a] of picStore)if(!media.has(k)){a.preview?.close?.();picStore.delete(k)}
+  for(const [k,a] of picStore)if(!media.has(k)){releasePreview(a);picStore.delete(k)}
   for(const k of maskStore.keys())if(!masks.has(k)&&draftAI?.key!==k)maskStore.delete(k);
+  for(const k of repairStore.keys())if(!repairs.has(k))repairStore.delete(k);
 }
 function switchSpace(value){
   if(activeTask||gesture)return;
   if(space===value){if(value!=='template')setPanel(value==='cut'?'ai':'paper');return}
   if(draw)cancelPointer();
+  if(draftAI)cancelPending();
+  if(panel==='ai')clearAI();
   flushField();
   if(space==='template'){templateName=$('name').value;$('name').value=D.title}
   if(value==='template')$('name').value=templateName;
@@ -126,7 +140,7 @@ function addPic(key,p=null,slot='',replace=false){
   if(l&&(!replace||locked(l)))l=null,slot='';
   if(l){
     if(l.key!==key)delete l.label;
-    l.key=key;l.name=a.name;l.mask='';l.strokes=[];l.flipX=l.flipY=false;
+    l.key=key;l.name=a.name;l.mask='';resetRetouch(l);l.flipX=l.flipY=false;
   }else{
     l=layerOf(key);D.layers.unshift(l);
   }

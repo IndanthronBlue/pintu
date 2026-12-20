@@ -8,7 +8,9 @@ for(const holder of [root,$('sDialog'),$('sView')]){
     const b=e.target.closest('button');
     if(!b||b.disabled||activeTask)return;
     const {action,value,panel:tab,tool:mode}=b.dataset;
-    if((pending||draftAI)&&!['compare','cancel','confirm','invert','extend','fit','plus','minus','base','variant','toggleLayers','close'].includes(action)){blocked();return}
+    if(draftAI&&mode==='pan'){tool=tool==='pan'?'move':'pan';syncDraft();return}
+    const allowDraft=draftAI&&(/^(ai[A-Z]|local[A-Z])/.test(action||'')||['nativeView','approveAI','retryAI','licenses'].includes(action));
+    if((pending||draftAI)&&!allowDraft&&!['compare','cancel','confirm','invert','extend','fit','plus','minus','base','variant','toggleLayers','close'].includes(action)){blocked();return}
     flushField();
     if(tab)return setPanel(tab);
     if(mode)return setTool(mode);
@@ -16,7 +18,8 @@ for(const holder of [root,$('sDialog'),$('sView')]){
   });
   for(const name of ['input','change'])holder.addEventListener(name,e=>{
     if(!e.target.dataset.field)return;
-    if(!pending&&!draftAI)updateField(e.target,name);
+    if(draftAI?.kind==='local'&&e.target.dataset.field.startsWith('local.'))localField(e.target,name);
+    else if(!pending&&!draftAI)updateField(e.target,name);
   });
 }
 $('sWait').oncancel=e=>{e.preventDefault();activeTask?.abort()};
@@ -76,7 +79,20 @@ window.addEventListener('drop',e=>{
 window.addEventListener('paste',e=>{
   if(root.hidden||activeTask||e.target.isContentEditable||e.target.matches('input,textarea')||document.querySelector('dialog[open]'))return;
   const list=[...e.clipboardData.files].filter(supported);
-  if(list.length){e.preventDefault();loadPhotos(list,tool==='split'?'fill':'add')}
+  if(list.length){e.preventDefault();if(!blocked())loadPhotos(list,tool==='split'?'fill':'add')}
+});
+$('sPanel').addEventListener('pointerdown',e=>{
+  const button=e.target.closest('[data-action=aiPeek]');
+  if(!button||e.button!==0)return;
+  button.setPointerCapture(e.pointerId);beginPeek(e.pointerId);
+});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,e=>endPeek(e.pointerId),true);
+window.addEventListener('keyup',e=>endPeek(e.key.toLowerCase()));
+window.addEventListener('blur',()=>endPeek());
+// A hidden page may have its idle timers throttled. Release cached photo
+// features immediately when safe, without interrupting an active request.
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&engine&&!engine.worker.onmessage)stopEngine();
 });
 document.addEventListener('keydown',e=>{
   if(root.hidden||activeTask||document.querySelector('dialog[open]'))return;
@@ -94,8 +110,22 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(e.target.closest('.anPanel')&&!ctrl&&k!=='escape')return;
+  if(draftAI&&!ctrl&&!e.altKey&&(k==='b'||(k===' '||k==='enter')&&e.target.closest('[data-action=aiPeek]'))){
+    e.preventDefault();beginPeek(k);return;
+  }
   if(k===' '&&(!e.target.closest('button')||e.target.closest('#sBar,#sPanel'))){spaceHeld=true;e.preventDefault();return}
   if(ctrl&&['z','y'].includes(k)){e.preventDefault();undo(k==='y'||e.shiftKey);return}
+  if(draftAI&&!draw&&!ctrl&&!e.altKey){
+    if(draftAI.kind==='select'){
+      if(k==='a'||k==='x'){e.preventDefault();setPromptMode(k==='a'?'add':'remove');return}
+      if(k==='delete'||k==='backspace'){
+        e.preventDefault();const i=e.target.matches('[data-action=aiFocus]')?+e.target.dataset.value:draftAI.focus;
+        if(i>=0)editPrompts('remove',null,i);
+        return;
+      }
+    }
+    if(k==='h')actions.aiHide();
+  }
   if(draw||pending||draftAI)return;
   if(ctrl&&['s','o','d'].includes(k)){e.preventDefault();if(!e.repeat)({s:saveProject,o:actions.open,d:duplicate})[k]();return}
   if(ctrl||e.altKey)return;

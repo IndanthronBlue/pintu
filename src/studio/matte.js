@@ -1,5 +1,6 @@
 // AI masks are stored as lossless, normalized alpha maps. Brush paths
 // stay in source-photo coordinates for non-destructive editing at any size.
+const emptyMask=()=>({w:8,h:8,alpha:new Uint8ClampedArray(64),rect:fullPhoto()});
 function maskFile(m){
   const c=buffer(m.w,m.h),g=c.getContext('2d'),im=g.createImageData(m.w,m.h);
   for(let i=0,j=0;i<m.alpha.length;i++,j+=4){im.data[j]=im.data[j+1]=im.data[j+2]=m.alpha[i];im.data[j+3]=255}
@@ -9,7 +10,8 @@ function maskFile(m){
 async function readMask(blob,rect){
   const a=await decode(blob),w=a.width,h=a.height;
   try{
-    if(w>4096||h>4096||!rect||![rect.x,rect.y,rect.w,rect.h].every(x=>Number.isFinite(x)&&x>=0&&x<=1)||!rect.w||!rect.h)throw Error('蒙版格式不受支持');
+    if(w>4096||h>4096||!rect||![rect.x,rect.y,rect.w,rect.h].every(x=>Number.isFinite(x)&&x>=0&&x<=1)||
+      !rect.w||!rect.h||rect.x+rect.w>1.000001||rect.y+rect.h>1.000001)throw Error('蒙版格式不受支持');
     const c=buffer(w,h),g=c.getContext('2d');g.drawImage(a,0,0);
     const data=g.getImageData(0,0,w,h).data,alpha=new Uint8ClampedArray(w*h);
     for(let i=0;i<alpha.length;i++)alpha[i]=data[i*4];
@@ -28,7 +30,8 @@ function maskHit(l,uv){
   }
   if(!m)return true;
   const u=(uv.x-m.rect.x)/m.rect.w,y=(uv.y-m.rect.y)/m.rect.h;
-  return u>=0&&u<1&&y>=0&&y<1&&m.alpha[Math.floor(y*m.h)*m.w+Math.floor(u*m.w)]>25;
+  const alpha=u>=0&&u<1&&y>=0&&y<1?m.alpha[Math.floor(y*m.h)*m.w+Math.floor(u*m.w)]:0;
+  return repairedHit(l,uv,alpha)>25;
 }
 function startBrush(p){
   const l=active(),a=picStore.get(l.key),uv=toUnit(l,p);
@@ -41,9 +44,10 @@ function continueBrush(p){
 }
 function updateCursor(ev,p){
   const l=active(),el=$('sPointer');
-  if(!['keep','erase'].includes(aiTool)||!l||!inBoard(p)){el.hidden=true;return}
+  const local=draftAI?.kind==='local'&&!draftAI.hideMarks&&!draftAI.results.length&&['brush','shield'].includes(draftAI.mode);
+  if(!local&&!['keep','erase'].includes(aiTool)||!l||!inBoard(p)){el.hidden=true;return}
   const a=picStore.get(l.key);if(!a)return;
-  const r=board.getBoundingClientRect(),size=Math.max(2,brush.size/a.w*l.w*unit());
+  const r=board.getBoundingClientRect(),size=Math.max(2,(local?draftAI.size:brush.size)/a.w*l.w*unit());
   Object.assign(el.style,{left:ev.clientX-r.left+'px',top:ev.clientY-r.top+'px',width:size+'px',height:size+'px'});
   el.hidden=false;
 }
@@ -119,13 +123,14 @@ function guide(m,a){
   return m.guided={key:a,signed,fg,bg,pitch};
 }
 function applyMask(t,l,p,preview){
-  const m=preview?draftAI.options[draftAI.index]:maskStore.get(l.mask),asset=picStore.get(l.key);
+  const m=preview?.mask||maskStore.get(l.mask),asset=picStore.get(l.key);
+  if(preview?.clean){l={...l};resetRetouch(l)}
   const coverage=new Float32Array(t.w*t.h);
   if(!m)coverage.fill(1);
   else{
     const {w,h,rect,alpha}=m,{signed,fg,bg,pitch}=guide(m,asset);
     const base=toUnit(l,pt(t.ox/t.sx,t.oy/t.sy)),dx=minus(toUnit(l,pt((t.ox+1)/t.sx,t.oy/t.sy)),base),dy=minus(toUnit(l,pt(t.ox/t.sx,(t.oy+1)/t.sy)),base);
-    const grow=preview?0:l.grow,feather=preview?0:l.feather,detail=l.detail/100,clean=l.fringe/100;
+    const grow=l.grow,feather=l.feather,detail=l.detail/100,clean=l.fringe/100;
     for(let y=0;y<t.h;y++){
       const u0=base.x+dy.x*(y+.5)-rect.x,v0=base.y+dy.y*(y+.5)-rect.y;
       for(let x=0,i=y*t.w;x<t.w;x++,i++){
@@ -160,6 +165,8 @@ function applyMask(t,l,p,preview){
       }
     }
   }
-  if(!preview&&l.strokes.length)drawStrokes(t,l,coverage);
+  if(l.repairs?.length||preview?.local)applyRepairs(t,l,p,coverage,preview?.local);
+  if(preview?.seed)return coverage;
+  if(l.strokes.length)drawStrokes(t,l,coverage);
   for(let i=0;i<coverage.length;i++)p[4*i+3]*=coverage[i];
 }

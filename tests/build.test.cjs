@@ -30,7 +30,7 @@ test('源码构建的两个网页与仓库发布页一致', () => {
   const html = site('index.html');
   assert.ok(html.includes('href="./tutorial/"'));
   assert.ok(!html.includes('id="sOffline-'));
-  for (const id of ['stripWorker', 'sSegWorker']) new vm.Script(block(html, id));
+  for (const id of ['stripWorker', 'sSegWorker', 'sDetailWorker']) new vm.Script(block(html, id));
 });
 
 test('离线编辑器包含完整模型、引擎和许可', () => {

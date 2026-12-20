@@ -123,7 +123,7 @@ function showPanel(reset=false){
   if(panel==='label')layerLabels(area);
   else area.innerHTML=({paper:paperTools,photo:photoTools,edge:edgeTools,ai:aiTools,wm:wmTools})[panel]();
   area.scrollTop=scroll;
-  for(const field of area.querySelectorAll('input,select'))if(pending||draftAI)field.disabled=true;
+  for(const field of area.querySelectorAll('input,select'))if(pending||draftAI&&!field.dataset.field?.startsWith('local.'))field.disabled=true;
 }
 function layerUI(){
   const a=active(),groups=new Set(),ls=[],b=D.bg;

@@ -16,7 +16,11 @@ function worker() {
   const vendor = file => read('vendor/onnxruntime-web/' + file).toString();
   const factory = vendor('ort-wasm-simd-threaded.mjs')
     .split('export default ortWasmThreaded;')[0]
+    // The factory constructs this name even with wasmBinary supplied.
+    // A blob worker URL cannot be used as a base for a relative URL.
+    .replace('(new URL("ort-wasm-simd-threaded.wasm",import.meta.url)).href', '"embedded.wasm"')
     .replaceAll('import.meta.url', 'self.location.href');
+  if (!factory.includes('"embedded.wasm"')) throw Error('Unsupported ONNX WASM factory');
   const runtime = vendor('ort.wasm.min.js')
     .replace('(await import(/*webpackIgnore:true*/e)).default', 'ortWasmThreaded')
     .replace(/\/\/# sourceMappingURL=.*/, '');

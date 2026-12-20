@@ -38,16 +38,18 @@ function separatedOptions(m){
   return [{...m,label:'全部主体'},...opts];
 }
 function selectCandidate(p){
-  if(!draftAI||!draftAI.options[0]?.label)return;
+  if(!draftAI?.options?.[0]?.label)return;
   const u=toUnit(active(),p),{rect,w,h}=draftAI.options[0];
   const x=Math.floor((u.x-rect.x)*w/rect.w),y=Math.floor((u.y-rect.y)*h/rect.h);
   if(x<0||y<0||x>=w||y>=h)return;
   const index=draftAI.options.findIndex((a,i)=>i>0&&a.alpha[y*w+x]>65);
   if(index>0)actions.variant(index);
 }
-function subjectThumb(l){
-  const m=maskStore.get(l.mask),pic=picStore.get(l.key);if(!pic||!m)return pic;
-  if(m.thumb&&m.pic===pic)return {thumb:m.thumb};
+const subjectCache=new WeakMap();
+function subjectThumb(l,preview=null){
+  const m=preview?.mask||maskStore.get(l.mask),pic=picStore.get(l.key);if(!pic||!m)return pic;
+  if((l.repairs?.length||l.strokes.length||preview?.local)&&!preview?.clean)return editedThumb(l,pic,m,preview);
+  if(m.thumb&&m.pic===pic)return {thumb:m.thumb,subjectBox:m.subjectBox};
   const {rect,w,h}=m;
   let left=w,top=h,right=0,bottom=0;
   for(let i=0;i<m.alpha.length;i++){
@@ -69,5 +71,35 @@ function subjectThumb(l){
     img.data[4*(iy*size+ix)+3]*=tx>=0&&tx<w&&ty>=0&&ty<h?m.alpha[ty*w+tx]/255:0;
   }
   g.putImageData(img,0,0);
-  m.thumb=c.toDataURL();m.pic=pic;c.width=1;return {thumb:m.thumb};
+  m.thumb=c.toDataURL();m.pic=pic;c.width=1;return {thumb:m.thumb,subjectBox:m.subjectBox};
+}
+// Copies can share a base mask while their brush paths and local corrections
+// diverge. Cache the derived thumbnail and label extent per layer.
+function editedThumb(l,pic,m,preview){
+  const key=JSON.stringify([l.strokes.length,l.detail,l.grow,l.feather,l.fringe,l.repairs]);
+  const prior=subjectCache.get(l);
+  if(!preview&&prior?.mask===m&&prior.key===key&&prior.last===l.strokes.at(-1))return prior;
+  const scale=512/Math.max(pic.w,pic.h);
+  const w=Math.max(1,Math.round(pic.w*scale)),h=Math.max(1,Math.round(pic.h*scale));
+  const c=buffer(w,h),g=c.getContext('2d');g.drawImage(pic.preview,0,0,w,h);
+  const rgba=g.getImageData(0,0,w,h);
+  const t={ox:0,oy:0,sx:w/pic.w,sy:h/pic.h,w,h};
+  const source={...l,x:pic.w/2,y:pic.h/2,w:pic.w,h:pic.h,r:0,flipX:false,flipY:false};
+  applyMask(t,source,rgba.data,preview);
+  if(t.ac)t.ac.width=1;
+  g.putImageData(rgba,0,0);
+  let x=w,y=h,r=0,b=0;
+  for(let i=0;i<w*h;i++)if(rgba.data[4*i+3]>64){
+    const u=i%w,v=Math.floor(i/w);
+    x=Math.min(x,u);y=Math.min(y,v);r=Math.max(r,u+1);b=Math.max(b,v+1);
+  }
+  const size=112,thumb=buffer(size,size),result={key,mask:m,last:l.strokes.at(-1)};
+  if(x<r&&y<b){
+    result.subjectBox={x:x/w,y:y/h,w:(r-x)/w,h:(b-y)/h};
+    const fit=(size-8)/Math.max(r-x,b-y),tw=(r-x)*fit,th=(b-y)*fit;
+    thumb.getContext('2d').drawImage(c,x,y,r-x,b-y,(size-tw)/2,(size-th)/2,tw,th);
+  }
+  result.thumb=thumb.toDataURL();c.width=thumb.width=1;
+  if(!preview)subjectCache.set(l,result);
+  return result;
 }

@@ -48,13 +48,16 @@ function samples() {
 function editor() {
   const modules = [
     'document', 'geometry', 'render', 'labels', 'exchange', 'panels',
-    'viewport', 'files', 'export', 'actions', 'models', 'matte', 'components', 'ai', 'init'
+    'viewport', 'files', 'export', 'actions', 'models', 'matte', 'components',
+    'selection', 'prompts', 'ai-panel', 'inspection', 'gestures', 'repairs',
+    'auto-edge', 'local-process', 'local', 'enhancement', 'ai', 'init'
   ];
   const studio = modules.map(name => src('studio/' + name + '.js')).join('\n');
   const icons = require('../vendor/lucide/icons.json');
   const iconLicense = text('vendor/lucide/LICENSE').replaceAll('---', '===');
   const html = fill(src('ui.html'), {
-    '<!--STUDIO_HTML-->': src('studio/studio.html') + ai.worker(),
+    '<!--STUDIO_HTML-->': src('studio/studio.html') + ai.worker() +
+      '<script id="sDetailWorker" type="text/plain">' + src('studio/detail-worker.js') + '</script>',
     '/*STYLE*/': ['style.css', 'studio/studio.css', 'annotations.css'].map(src).join('\n'),
     '/*ICONS*/': json(icons),
     '/*SAMPLES*/': json(samples()),

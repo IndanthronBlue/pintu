@@ -83,10 +83,11 @@ async function exportStudio(info,signal,progress){
   const columns=mobile?1280:2048;
   const step=Math.max(8,Math.min(512,Math.floor((mobile?1200000:3800000)/W/8)*8));
   const encoder=makeEncoder(signal),dest=exportCanvas(),sources=new Map(),pyramids=new Map(),labelPlans=new Map(),cacheBudget=(mobile?24000000:88000000);
+  const disposers=new Map();
   let livePixels=0,blob;
   function release(key){
     const src=sources.get(key);if(!src)return;
-    livePixels-=src.width*src.height;src.close?.();sources.delete(key);
+    livePixels-=src.width*src.height;disposers.get(key)();disposers.delete(key);sources.delete(key);
   }
   async function ensure(key){
     if(sources.has(key)){const v=sources.get(key);sources.delete(key);sources.set(key,v);return}
@@ -94,7 +95,7 @@ async function exportStudio(info,signal,progress){
     if(!a)throw Error('部分图层缺少照片，请重新关联或隐藏后再导出');
     abortIfNeeded(signal);
     while(sources.size&&livePixels+a.w*a.h>cacheBudget)release(sources.keys().next().value);
-    const src=await decode(a.file);
+    const {src,release:dispose}=await acquireSource(a);disposers.set(key,dispose);
     sources.set(key,src);livePixels+=src.width*src.height;abortIfNeeded(signal);
   }
   try{

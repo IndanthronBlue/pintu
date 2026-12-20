@@ -32,13 +32,14 @@ function layerLabels(holder){
     }
   });
 }
-function labelPlan(l){
+function labelPlan(l,live=false){
   if(!l.label?.on||!l.label.text.trim())return null;
   let points=corners(l);
-  const mask=maskStore.get(l.mask);
+  const draft=live===true&&draftAI?.owner===l&&!draftAI.create?draftAI:null;
+  const preview=draftPreview(draft);
+  const mask=preview?.mask||maskStore.get(l.mask);
   if(mask){
-    if(!mask.subjectBox)subjectThumb(l);
-    const b=mask.subjectBox;
+    const b=subjectThumb(l,preview)?.subjectBox;
     if(b)points=[pt(b.x,b.y),pt(b.x+b.w,b.y),pt(b.x+b.w,b.y+b.h),pt(b.x,b.y+b.h)].map(p=>fromUnit(l,p));
   }
   const rect=bounds(points),area=areaBox(l.region);
@@ -53,7 +54,7 @@ function labelPlan(l){
 function paintLabel(t,l){
   if(!l?.label?.on||!l.label.text.trim()||!picStore.has(l.key))return;
   const plans=t.labelPlans??=new Map();
-  if(!plans.has(l))plans.set(l,labelPlan(l));
+  if(!plans.has(l))plans.set(l,labelPlan(l,t.live));
   const p=plans.get(l);if(!p||!inTile(p,t,2))return;
   const g=t.g;g.save();stageTransform(g,t);g.globalAlpha=l.opacity/100;
   annotations.paint(g,p);g.restore();

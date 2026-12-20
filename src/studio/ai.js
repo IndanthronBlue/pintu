@@ -1,29 +1,30 @@
-function clearAI(){draftAI=null;aiNew=false;aiTool='';showGhost=false;showBase='scene';$('sPointer').hidden=true}
+function clearAI(){
+  endPeek();
+  stopDraft(draftAI);if(engine?.model==='point'||engine?.model==='matte')stopEngine();
+  releaseInspection();
+  draftAI=null;aiNew=false;aiTool='';showGhost=false;showBase='scene';$('sPointer').hidden=true;
+}
 function aiTools(){
   const l=active(),a=picStore.get(l?.key);
-  const localInfo=group('本机识别',note(embedded?'离线版已内置全部模型。照片不会离开设备。':
+  const localInfo=group('本机识别',note(embedded?'已内置自动与点选模型。照片不会离开设备。':
     '首次自动或框选约 15.8 MB，点选约 25.0 MB。两者共用计算引擎。支持缓存，照片不会上传。')+
-    (cacheMessage?note(cacheMessage):'')+row(link('licenses','模型与开源许可'),'sGap'));
+    (cacheMessage?note(cacheMessage):'')+note('只提取照片中可见的内容。换背景或拼合多次拍摄时，请按发布用途说明合成。')+row(link('licenses','模型与开源许可'),'sGap'));
   const bgSection=group('合成背景',grid(btn('background',D.bg.photo?'更换背景':'选择背景','ImagePlus')+btn('useTray','从素材选','Images',null,'',!D.tray.length))+
     (D.bg.photo?row(btn('bgEdit','背景取景','Crop',null,'sBtn sGrow')+btn('lockBg',D.bg.locked?'已锁定':'锁定背景',D.bg.locked?'Lock':'LockOpen',D.bg.locked,'sBtn')):''));
   if(!a)return bgSection+group('提取主体',btn('add','添加主体照片','ImagePlus',null,'primary sFull')+
     note('选择背景后再导入一张主体照片。也可以直接添加透明 PNG。'))+localInfo;
   if(locked(l))return group('选中图层已锁定',btn('unlock','解锁并编辑','LockOpen',null,'sBtn sFull'))+localInfo;
   if(!visible(l))return group('图层已隐藏',btn('reveal','显示图层','Eye',null,'sBtn sFull'));
-  const compare=choices('base',{scene:'合成',original:'原图',dark:'深底',white:'浅底'},showBase,4);
-  if(draftAI){
-    return group('抠图预览',compare+
-      (draftAI.options.length>1?`<div class="sChips sGap">${draftAI.options.map((r,i)=>btn('variant',r.label||'轮廓 '+(i+1),'',draftAI.index===i,'',false,i)).join('')}</div>`:'')+
-      (draftAI.options[0].label?note('点击画面中的一只鸟，或在上方选择单个主体。可随时切回全部主体。'):'')+
-      note(draftAI.create?'确认后新增独立图层，原有图层保持不变。':'确定后会替换这一层的抠图和手工修边，保留手绘边界。取消可保留原结果。')+
-      row(btn('cancel','取消','',null,'sBtn sGrow')+btn('confirm',draftAI.create?'添加新主体':'应用抠图','Check',null,'primary sGrow'),'sGap'))+localInfo;
-  }
+  if(!l.opacity||groupOf(l)?.opacity===0)return group('图层或组的不透明度为 0',btn('restoreOpacity','恢复显示并编辑','Eye',null,'sBtn sFull'));
+  const compare=inspectionTools();
+  if(draftAI)return draftAI.kind==="local"?localTools(draftAI):promptTools(draftAI);
   const has=!!l.mask||l.strokes.length>0;
-  let output=group('提取主体',btn('autoAI','一键抠图','ScanLine',null,'primary sFull')+
+  let output=group(has?'重新选择':'提取主体',btn('autoAI','一键抠图','ScanLine',null,'primary sFull')+
     grid(btn('pointAI','点选主体','MousePointerClick',aiTool==='point')+btn('boxAI','框选抠图','Scan',aiTool==='box'))+
     (has?row(btn('moreAI',aiNew?'请选择下一只主体':'从原片再提取一个','CopyPlus',aiNew,'sBtn sFull'),'sGap'):'')+
-    note(aiNew?'点选或框选原片中的另一只鸟，确认后成为独立图层。':'多只鸟同框时点选目标。远处的小鸟可以先放大画布，再框住它。'),
+    note(aiNew?'点选或框选另一只鸟，确认后成为独立图层。':'小目标先框选。预览中可连续补选或排除，也能拖动标记和选框。'),
     link('add','加照片'));
+  if(l.mask)output+=repairTools(l);
   output+=group('对照检查',compare+row(link('single','单独导出透明 PNG')+grow+link('original','保存原图'),'sGap'));
   output+=group('手动修边',grid(btn('keep','保留','Brush',aiTool==='keep')+btn('erase','擦除','Eraser',aiTool==='erase'))+
     range('brush.size','笔刷大小',brush.size,1,Math.max(150,Math.round(a.w*.18),brush.size),' px')+
@@ -42,7 +43,7 @@ function aiTools(){
   return output+colorTools(l)+bgSection+localInfo;
 }
 function setAiTool(value){
-  if(!active()||locked(active()))return;
+  if(!canSwapPhoto(active()))return;
   aiTool=aiTool===value?'':value;tool='move';panel='ai';
   if(['point','box'].includes(aiTool))showBase='original';
   else{
@@ -51,74 +52,10 @@ function setAiTool(value){
   }
   $('sPointer').hidden=true;update();
 }
-function chooseBase(k){showGhost=false;showBase=k;if(k==='original'&&['keep','erase'].includes(aiTool))aiTool='';update()}
-function startAI(method,pts=[]){
-  const l=active(),a=picStore.get(l?.key);
-  if(!a||locked(l)||!visible(l)){say('请先选中一张可见、未锁定的图片');return}
-  const pixels=pts.map(p=>toUnit(l,p));
-  let rect={x:0,y:0,w:1,h:1},points=[];
-  if(method==='point'){
-    if(!isUnit(pixels[0])){say('请在照片中的主体上点击');return}
-    points=[{...pixels[0],label:1}];
-  }
-  if(method==='box'){
-    const [p,q]=pts;
-    const b=bounds([p,q,pt(p.x,q.y),pt(q.x,p.y)].map(v=>toUnit(l,v)));
-    const x=clamp(b.x,0,1),y=clamp(b.y,0,1),w=clamp(b.x+b.w,0,1)-x,h=clamp(b.y+b.h,0,1)-y;
-    if(w*a.w<6||h*a.h<6){say('选框太小，请框住照片中的主体');return}
-    const left=Math.max(0,x-w*.1),top=Math.max(0,y-h*.1);
-    rect={x:left,y:top,w:Math.min(1,x+w*1.1)-left,h:Math.min(1,y+h*1.1)-top};
-  }
-  lastAI={method,points,rect,layer:l.id,create:aiNew};
-  aiTool='';showBase='scene';showGhost=false;update();
-  prepareModels(lastAI).catch(err=>alertFail('无法读取模型',err.message,'retryAI'));
-}
-async function runAI(spec){
-  if(!spec||active()?.id!==spec.layer)return;
-  const l=active(),a=picStore.get(l.key),{rect,points,method}=spec;
-  await task('本机抠图','照片不会上传。正在准备模型',async(signal,progress)=>{
-    await getModels(neededModels(method),signal,progress);
-    abortIfNeeded(signal);
-    progress(.38,'正在读取原片');
-    const src=await decode(a.file);
-    let input;
-    try{
-      const k=1024/Math.max(a.w,a.h),w=method==='point'?Math.max(1,Math.round(a.w*k)):320,h=method==='point'?Math.max(1,Math.round(a.h*k)):320;
-      const c=buffer(w,h),g=c.getContext('2d');
-      g.fillStyle='#eee';g.fillRect(0,0,w,h);g.imageSmoothingQuality='high';
-      g.drawImage(src,rect.x*a.w,rect.y*a.h,rect.w*a.w,rect.h*a.h,0,0,w,h);
-      input={w,h,points,pixels:g.getImageData(0,0,w,h).data};c.width=1;
-    }finally{src.close?.()}
-    abortIfNeeded(signal);progress(.42,'正在启动本机识别');
-    const candidates=await inference(method,input,signal,progress);
-    abortIfNeeded(signal);progress(.95,'正在细化边缘');
-    if(!candidates.length)throw Error('暂时没有识别到清晰主体。可以缩小选框或点选目标后重试。');
-    let options=candidates.map(({w,h,alpha})=>({w,h,alpha,rect}));
-    if(method!=='point')options=separatedOptions(options[0]);
-    draftAI={layer:l.id,options,index:0,create:spec.create};
-    aiTool='';showBase='scene';panel='ai';tool='move';$('sPanel').scrollTop=0;
-  },err=>{
-    stopEngine();
-    const text=err.message.includes('清晰主体')?err.message:/fetch|network|下载|校验|无法访问/i.test(err.message)?
-    '当前无法加载模型。联网后可以重试，也可打开内置模型的离线版。':'请检查设备内存和浏览器对 WebAssembly 的支持，可关闭其他页面后重试。';
-    alertFail('本次抠图未完成',text+' 原片和现有修边已保留。仍可手绘、使用画笔或导入透明 PNG。','retryAI');
-  });
-}
-function confirmAI(){
-  if(!draftAI||active()?.id!==draftAI.layer)return;
-  const last=draftAI;
-  transact(()=>{
-    let l=active();
-    if(last.create){
-      const clone=copy(l);delete clone.label;
-      clone.id=id('l');clone.name+=' · 新主体';clone.group='';clone.base=false;clone.auto=false;clone.region='';clone.cuts=[];
-      D.layers.unshift(clone);pickLayer(clone.id);l=clone;
-    }
-    const key=id('m');maskStore.set(key,last.options[last.index]);
-    l.mask=key;l.strokes=[];l.grow=0;l.feather=0;l.auto=false;
-    clearAI();
-  });
-  say(last.create?'已添加新主体，可拖动到其他位置':'已应用抠图，可用保留或擦除画笔修边');
+function chooseBase(k){
+  showGhost=false;showBase=k;
+  if(k==='original'&&['keep','erase'].includes(aiTool))aiTool='';
+  if(draftAI)syncDraft();else update();
 }
 function colorStats(data){
   let r=0,g=0,b=0,n=0;
@@ -143,18 +80,19 @@ function matchBackground(){
   });
 }
 Object.assign(actions,{
+  restoreOpacity:()=>transact(()=>{const l=active(),g=groupOf(l);if(!l.opacity)l.opacity=100;if(g?.opacity===0)g.opacity=100}),
   reveal:()=>transact(()=>{const l=active();l.visible=true;if(groupOf(l))groupOf(l).visible=true}),
   autoAI:()=>startAI('quick'),pointAI:()=>setAiTool('point'),boxAI:()=>setAiTool('box'),
   moreAI:()=>{aiNew=!aiNew;aiTool=aiNew?'point':'';showBase=aiNew?'original':'scene';update()},
   keep:()=>setAiTool('keep'),erase:()=>setAiTool('erase'),
   base:chooseBase,compare:()=>chooseBase(showBase==='original'?'scene':'original'),
-  variant:k=>{if(draftAI){draftAI.index=Number(k);showBase='scene';update()}},
-  clearMask:()=>changeLayer(l=>{l.mask='';l.strokes=[];l.grow=l.feather=0;clearAI()}),
+  variant:k=>{const d=draftAI;if(d?.options?.[k]&&!d.busy){d.index=Number(k);d.before=false;adviseCandidate(d);if(showBase==='original')showBase='scene';syncDraft()}},
+  clearMask:()=>changeLayer(l=>{l.mask='';resetRetouch(l);clearAI()}),
   ghost:()=>{showGhost=!showGhost;if(showBase==='original')showBase='scene';update()},
   endBrush:()=>{clearAI();update()},
   blankMask:()=>changeLayer(l=>{
-    l.mask=id('m');maskStore.set(l.mask,{w:8,h:8,alpha:new Uint8ClampedArray(64),rect:{x:0,y:0,w:1,h:1}});
-    l.strokes=[];l.grow=l.feather=0;aiTool='keep';showBase='scene';showGhost=true;
+    l.mask=id('m');maskStore.set(l.mask,emptyMask());
+    resetRetouch(l);aiTool='keep';showBase='scene';showGhost=true;
   }),
   match:matchBackground,
   resetMask:()=>changeLayer(l=>{l.grow=l.feather=l.fringe=0;l.detail=55}),

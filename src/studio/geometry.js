@@ -181,7 +181,7 @@ function confirmEdge(){
 }
 function cancelPending(){
   if(draw)cancelPointer();
-  pending=null;draftAI=null;aiNew=false;showBase='scene';aiTool='';collectAssets();update();
+  pending=null;clearAI();collectAssets();update();
 }
 function moveEdge(e,src,i,delta,key){
   const pts=src.pts.map(p=>({...p}));
