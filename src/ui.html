@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='14' height='30' rx='4' fill='%23ff5c32'/%3E%3Crect x='17' y='1' width='14' height='14' rx='4' fill='%23ff925d'/%3E%3Crect x='17' y='17' width='14' height='14' rx='4' fill='%23ff5c32'/%3E%3C/svg%3E">
+<title>叠映 · 渐变拼图</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="1" y="1" width="13.8" height="30" rx="4.3" fill="#ff5c32"/><path d="M17 5.3A4.3 4.3 0 0 1 21.3 1h5.4A4.3 4.3 0 0 1 31 5.3v5.1a4.3 4.3 0 0 1-4.3 4.3H17Z" fill="#ff925d"/><path d="M17 17h9.7a4.3 4.3 0 0 1 4.3 4.3v5.4a4.3 4.3 0 0 1-4.3 4.3h-5.4a4.3 4.3 0 0 1-4.3-4.3Z" fill="#ff5c32"/></svg>叠映</div>
+  <div id="workspaces" role="group" aria-label="创作模式">
+    <button data-space="template" aria-pressed="true"><i data-i="LayoutGrid"></i>模板拼图</button>
+    <button data-space="free" aria-pressed="false"><i data-i="PenTool"></i>自由拼图</button>
+    <button data-space="cut" aria-pressed="false"><i data-i="ScanLine"></i>主体合成</button>
+  </div>
+  <i class="sep nameSep"></i>
+  <label class="filename"><input id="name" aria-label="拼图名称" value="未命名拼图" maxlength="60" autocomplete="off"><i data-i="Pencil"></i></label>
+  <span class="space"></span>
+  <div class="studioActions">
+    <button id="sFiles" class="plain" title="工程与个人模板"><i data-i="FolderOpen"></i><span>工程</span><i data-i="ChevronDown"></i></button>
+    <button id="sUndo" class="icon" aria-label="撤销操作" title="撤销 (⌘/Ctrl Z)"><i data-i="Undo2"></i></button>
+    <button id="sRedo" class="icon" aria-label="重做操作" title="重做 (⌘/Ctrl Shift Z)"><i data-i="Redo2"></i></button>
+    <i class="sep"></i>
+    <button id="sPreview" class="plain" title="预览作品"><i data-i="Eye"></i><span>预览</span></button>
+    <button id="sExport" class="primary"><i data-i="Download"></i>导出<span class="wide">图片</span></button>
+  </div>
+  <div class="templateActions">
+  <button id="undo" class="icon" title="撤销 (⌘/Ctrl Z)" aria-label="撤销" disabled><i data-i="Undo2"></i></button>
+  <button id="redo" class="icon" title="重做 (⌘/Ctrl Shift Z)" aria-label="重做" disabled><i data-i="Redo2"></i></button>
+  <i class="sep"></i>
+  <button id="preview" class="plain" title="预览成图"><i data-i="Eye"></i><span>预览</span></button>
+  <button id="export" class="primary"><i data-i="Download"></i>导出<span class="wide">图片</span></button>
+  </div>
+</header>
+<main>
+  <aside>
+    <nav>
+      <button data-tab="layout" class="active"><i data-i="PanelsTopLeft"></i>排版</button>
+      <button data-tab="photo"><i data-i="Image"></i>图片</button>
+      <button data-tab="label"><i data-i="Captions"></i>标注</button>
+      <button data-tab="mark"><i data-i="Stamp"></i>水印</button>
+    </nav>
+    <div class="scroll">
+      <section id="layout" class="pane">
+        <div class="group">
+          <div class="heading"><h2>画布比例</h2><div class="ratioLinks"><button class="link" id="autoRatio" title="按照片原始宽高比调整经典布局和画布"><i data-i="Scan"></i>按原图</button><button class="link" id="customRatio">自定义<i data-i="ChevronRight"></i></button></div></div>
+          <div id="ratios"></div>
+        </div>
+        <div class="group">
+          <div class="heading"><h2>拼图模板</h2><span id="layoutCount" class="hint"></span></div>
+          <div id="families" role="group" aria-label="模板类别">
+            <button><svg viewBox="0 0 18 18"><path d="M8 2v14M8 9h8"/></svg>经典</button>
+            <button><svg viewBox="0 0 18 18"><path d="M12.5 2l-7 14"/></svg>斜线</button>
+            <button><svg viewBox="0 0 18 18"><path d="M10 2C-2 8 20 10 8 16"/></svg>曲线</button>
+          </div>
+          <div id="patterns"></div>
+          <div id="shapeOptions" hidden>
+            <label id="bendLabel" for="bend">弯曲幅度</label>
+            <input id="bend" type="range" min="0" max="100" step="1">
+            <output id="bendVal"></output>
+            <button id="reverse" class="link" title="反转分隔线方向" aria-label="反转分隔线方向"><i data-i="ArrowLeftRight"></i>反向</button>
+          </div>
+        </div>
+        <div class="group">
+          <div class="heading"><h2>边界渐变</h2><button class="switch" id="blendToggle" role="switch" aria-label="边界渐变"></button></div>
+          <div class="choices" id="blendModes" role="group" aria-label="渐变算法">
+            <button data-mode="linear" title="两张照片按距离均匀过渡"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 16h2L16 4h2"/></svg>线性羽化</button>
+            <button data-mode="smooth" title="过渡两端更柔和，适合日常拼图"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 16C13 16 7 4 18 4"/></svg>S 形羽化</button>
+            <button data-mode="gaussian" title="渐变集中在接缝附近，两侧平缓淡出"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 16C8 16 6 4 10 4S12 16 19 16"/></svg>高斯羽化</button>
+            <button data-mode="multi" title="色彩宽范围过渡，细节窄范围融合，处理时间较长"><i data-i="Layers"></i>多频段融合</button>
+          </div>
+          <div class="rangeRow"><label for="blend">渐变宽度</label><output id="blendVal"></output></div>
+          <input type="range" min="0" max="30" value="10" id="blend">
+          <div class="between scale"><span>0%</span><span>30%</span></div>
+        </div>
+      </section>
+      <section id="photo" class="pane" hidden>
+        <div class="group" id="noPhoto" hidden>导入照片后，点击照片即可调整取景。</div>
+        <div id="selectedTools">
+          <div class="group">
+            <div class="heading"><h2>当前照片</h2><span id="which" class="hint"></span></div>
+            <div class="picInfo"><img id="selImg" alt=""><div><b id="selName"></b><small id="selSize"></small></div></div>
+            <div class="actions"><button id="replace"><i data-i="ImagePlus"></i>替换</button><button id="swap"><i data-i="ArrowLeftRight"></i>交换</button><button id="remove" title="从拼图中删除这张照片"><i data-i="Trash2"></i>删除</button></div>
+            <button id="saveOriginal" class="link" title="保存未经编辑的原始文件"><i data-i="Download"></i>保存单张原图</button>
+          </div>
+          <div class="group">
+            <div class="heading"><h2>单图取景</h2><button id="resetPic" class="link" title="还原当前照片的翻转、缩放和位置"><i data-i="RotateCcw"></i>复位</button></div>
+            <div class="choices" id="photoFlips" role="group" aria-label="翻转当前照片">
+              <button id="flipX" aria-pressed="false" title="左右镜像，再点一次还原"><i data-i="FlipHorizontal2"></i>水平翻转</button>
+              <button id="flipY" aria-pressed="false" title="上下镜像，再点一次还原"><i data-i="FlipVertical2"></i>垂直翻转</button>
+            </div>
+            <div class="choices" id="photoFits"><button data-fit="contain">完整显示</button><button data-fit="cover">等比铺满</button></div>
+            <div class="fitNote"><span id="fitNote"></span><button id="fitAll" class="link">应用到全部</button></div>
+            <div class="rangeRow"><label for="imageZoom">缩放</label><output id="imageZoomVal"></output></div>
+            <input id="imageZoom" type="range" min="100" max="500" step="1">
+            <div class="between scale"><span>100%</span><span>500%</span></div>
+            <p class="tip">在原格内拖动可调整取景，拖到另一格松开即可交换照片。滚动鼠标滚轮可缩放选中的照片。</p>
+          </div>
+        </div>
+      </section>
+      <section id="label" class="pane" hidden></section>
+      <section id="mark" class="pane" hidden>
+        <div class="group">
+          <div id="wmTypes" class="choices"><button id="textMode"><i data-i="Type"></i>文字水印</button><button id="imageMode"><i data-i="Image"></i>图片水印</button></div>
+          <div class="heading"><h2 id="wmTitle">显示文字水印</h2><button role="switch" aria-label="文字水印" class="switch" id="wmToggle"></button></div>
+          <div id="logoPanel" hidden>
+            <button id="chooseLogo" class="logoDrop"><i data-i="ImagePlus"></i><strong>选择水印图片</strong><small>支持透明 PNG、JPG 和 WebP</small></button>
+            <div id="logoInfo" hidden>
+              <div class="picInfo"><img id="logoPreview" alt="水印预览"><div><b id="logoName"></b><small id="logoDimensions"></small></div></div>
+              <div class="actions"><button id="changeLogo"><i data-i="RefreshCw"></i>替换图片</button><button id="removeLogo"><i data-i="Trash2"></i>移除水印</button></div>
+            </div>
+          </div>
+          <div id="wmControls">
+            <label class="field" id="textField">水印内容<input id="wmText" type="text" maxlength="72" placeholder="输入文字或署名"></label>
+            <div class="rangeRow"><label id="sizeLabel" for="wmSize">字号</label><output id="wmSizeVal"></output></div>
+            <input id="wmSize" type="range" min="1" max="14" step="0.5">
+            <div class="rangeRow"><label for="wmAlpha">不透明度</label><output id="wmAlphaVal"></output></div>
+            <input id="wmAlpha" type="range" min="5" max="100">
+            <div class="rangeRow" id="colorField"><label for="wmColor">文字颜色</label><input id="wmColor" type="color" value="#ffffff"></div>
+          </div>
+        </div>
+        <div class="group" id="wmPosition">
+          <div class="heading"><h2>水印位置</h2></div>
+          <div id="positions"></div>
+          <p class="tip">可在画布上拖动水印。文字和图片可以同时显示，位置、大小与透明度分别设置。</p>
+        </div>
+        <p id="wmHint" class="tip">开启后，可在整张拼图上添加自己的署名。</p>
+      </section>
+    </div>
+    <div class="private"><i data-i="ShieldCheck"></i>仅在本地处理，照片不会上传</div>
+  </aside>
+  <div class="stage">
+    <div id="desk">
+      <div id="viewport"><div id="sheet"><canvas id="canvas"></canvas><div id="overlay"></div></div></div>
+      <div id="empty" hidden><div class="emptyIcon"><i data-i="Images"></i></div><h1>拖入照片开始拼图</h1><p>支持 2～16 张 JPG、PNG 照片</p><button class="primary" id="start"><i data-i="Plus"></i>导入照片</button><button class="link" id="loadDemo">试用示例照片</button></div>
+      <div id="canvasTools">
+        <div class="resolution"><i data-i="Scan"></i><span id="pixels"></span></div>
+        <div class="zoomBar">
+          <button class="icon" id="minus" title="缩小视图"><i data-i="Minus"></i></button>
+          <button class="link" id="scale" title="恢复默认视图">100%</button>
+          <button class="icon" id="plus" title="放大视图"><i data-i="Plus"></i></button><i class="sep"></i>
+          <button class="icon" id="fit" title="适应窗口"><i data-i="Maximize"></i></button>
+        </div>
+        <button id="help" class="icon" title="使用帮助"><i data-i="CircleHelp"></i></button>
+      </div>
+      <div id="prompt" hidden></div>
+    </div>
+    <div class="film">
+      <div class="filmTitle"><strong id="filmTitle">示例照片</strong><small id="count"></small></div>
+      <div id="thumbs"></div>
+      <span class="space"></span>
+      <button id="clear" class="link" title="清空画布"><i data-i="Trash2"></i><span>清空</span></button>
+      <button id="import" class="dark"><i data-i="ImagePlus"></i><span>导入照片</span></button>
+    </div>
+  </div>
+</main>
+<!--STUDIO_HTML-->
+<input type="file" id="file" hidden accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp" multiple>
+<input type="file" id="logoFile" hidden accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp">
+<div id="drop" hidden><span>松开以导入照片</span></div>
+<div id="swapHint" role="status" hidden><img id="swapFrom" alt=""><i data-i="ArrowLeftRight"></i><img id="swapTo" alt=""><span>松开交换</span></div>
+<div id="notice" role="status" hidden></div>
+<dialog id="ratioDialog">
+  <form id="ratioForm">
+    <div class="heading"><h2>自定义画布比例</h2><button type="button" class="icon close" title="关闭"><i data-i="X"></i></button></div>
+    <div class="dimensions"><label class="field">宽<input id="ratioW" type="number" min="1" max="65535" required></label><span>∶</span><label class="field">高<input id="ratioH" type="number" min="1" max="65535" required></label></div>
+    <p class="tip">画布宽高比支持 1∶8 至 8∶1，应用后可预览并调整取景。</p>
+    <button class="primary full" type="submit">应用比例</button>
+  </form>
+</dialog>
+<dialog id="output">
+  <div class="heading"><h2>导出图片</h2><button class="icon close" title="关闭"><i data-i="X"></i></button></div>
+  <div class="outThumb"><canvas id="outThumb"></canvas></div>
+  <h3>图片格式</h3><div id="formats" class="choices"><button>JPG</button><button>PNG</button></div>
+  <h3>输出尺寸</h3><div class="choices" id="presets"><button data-long="-1">原图尺寸</button><button data-long="2048">高清 2048</button><button data-long="4096">超清 4096</button><button data-long="0">自定义</button></div>
+  <p id="nativeNote" hidden>根据原始照片的像素和当前取景计算拼图尺寸。</p>
+  <div class="dimensions"><label class="field">宽度 (px)<input id="outW" inputmode="numeric" min="1" type="number"></label><i data-i="LockKeyhole"></i><label class="field">高度 (px)<input id="outH" inputmode="numeric" min="1" type="number"></label></div>
+  <div id="warning" hidden></div>
+  <button id="useLimit" class="link" hidden>等比缩小至可导出的最大尺寸</button>
+  <div id="stripHint" hidden><i data-i="Layers"></i><span>将按所选尺寸分块生成一张图片，请保持页面打开。</span></div>
+  <div id="exportStatus" hidden>
+    <div class="between"><span id="exportProgressText" role="status"></span><button class="link" id="cancelSave">取消导出</button></div>
+    <progress id="exportProgress" max="100" value="0" aria-label="导出进度"></progress>
+  </div>
+  <button id="save" class="primary full"><i data-i="Download"></i>保存图片</button>
+</dialog>
+<dialog id="large"><button class="icon close" title="关闭预览"><i data-i="X"></i></button><canvas id="largeCanvas"></canvas></dialog>
+<dialog id="helpDialog">
+  <div class="heading"><h2>使用帮助</h2><button class="icon close" title="关闭"><i data-i="X"></i></button></div>
+  <h3>添加或删除照片</h3><p>首次导入会替换示例。可以拖入、粘贴或点击加号继续添加。将鼠标移到缩略图上，点击右上角的 × 删除单张。触屏可在“图片”面板中删除，原文件不受影响。</p>
+  <p>三张林鸟示例照片由 IndanthronBlue 提供。对示例使用“保存单张原图”时，下载的是 1440 × 810 像素的内置缩图。</p>
+  <h3>保留原图比例</h3><p>“按原图”用照片的宽高比安排经典布局。单张可选“完整显示”或“等比铺满”。前者用虚化背景补齐空余区域，后者会裁掉超出的部分。单张复位可恢复初始取景。</p>
+  <h3>调整布局与取景</h3><p>每种照片数量都有经典、斜线、曲线三组模板。选中斜线或曲线后，可调节幅度，点击“反向”改变走向。拖动白色手柄改变格子占比，再次点击当前模板可恢复默认形状。</p>
+  <p>在原格内拖动可调整取景。把照片拖到另一格，看到高亮后松开即可交换。拖回原格、松在画布外或按 Esc 可取消。也可以用鼠标把底部缩略图拖到目标格或另一张缩略图上。</p>
+  <p>在“图片”中点击“水平翻转”可左右镜像，点击“垂直翻转”可上下镜像。两种翻转可以叠加，再次点击可单独取消。“复位”会还原该照片的翻转、缩放和位置。</p>
+  <p>底部的加减号只缩放编辑视图。</p>
+  <h3>边界渐变</h3><p>线性羽化让两图均匀过渡。S 形羽化让过渡区两端更柔和。高斯羽化把变化集中在接缝附近。多频段融合让色彩在较宽的范围过渡，细节只在接缝附近融合，可减少重影，处理时间较长。</p>
+  <p>选择算法后可拖动滑杆调整宽度。关闭开关或调到 0% 可保留清晰边界。再次选择算法会恢复上次使用的非零宽度。</p>
+  <h3>分图标注</h3><p>打开“标注”，点选照片后输入名称。按回车换行，选中学名再点斜体，或使用 ⌘ / Ctrl + I。未选择文字时格式作用于整段。每张照片都可以单独调位置、字号、颜色和轮廓。</p>
+  <p>点击“批量标注”，可粘贴两列物种清单，也可用竖线分隔中文名和学名。第二列会另起一行并自动斜体。只想统一外观时选择“仅同步样式”。</p>
+  <h3>水印与导出</h3><p>可以同时添加文字和图片水印。导出整张拼图时，“原图尺寸”按原始照片像素和当前排版计算宽高。需要保留原始文件时，在“图片”中选择“保存单张原图”，不含标注和水印，保留原始文件内容。</p>
+  <p>超大拼图会自动分块处理，完成后下载一张完整图片。生成期间请保持页面打开。点击“取消导出”会保留当前排版和尺寸，可随时重试。</p>
+  <p>使用 ⌘ / Ctrl + Z 撤销，加 Shift 重做。编辑内容仅在当前页面保留，请在关闭或刷新前导出。</p>
+</dialog>
+<script id="samples" type="application/json">/*SAMPLES*/</script>
+<script id="stripWorker" type="text/plain">
+///ENCODER
+</script>
+<script>
+'use strict';
+const ICONS=/*ICONS*/;
+///ENGINE
+///SHAPES
+///BLEND
+///LARGE_EXPORT
+///ANNOTATIONS
+///APP
+///STUDIO
+</script>
+</body></html>

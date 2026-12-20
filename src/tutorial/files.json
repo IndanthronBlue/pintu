@@ -1,0 +1,27 @@
+[
+  {
+    "label": "章节与跟练清单",
+    "type": "MD",
+    "name": "章节与跟练清单.md"
+  },
+  {
+    "label": "物种清单",
+    "type": "TXT",
+    "name": "物种清单.txt"
+  },
+  {
+    "label": "林间三景模板",
+    "type": "DYLAYOUT",
+    "name": "林间三景.dylayout"
+  },
+  {
+    "label": "飞羽水印",
+    "type": "PNG",
+    "name": "飞羽.png"
+  },
+  {
+    "label": "中文字幕",
+    "type": "SRT",
+    "name": "中文字幕.srt"
+  }
+]

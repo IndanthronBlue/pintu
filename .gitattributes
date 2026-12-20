@@ -1,0 +1,17 @@
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.mp4 binary
+*.zip binary
+*.onnx binary
+*.wasm binary
+ai/LICENSES.txt -text
+vendor/** -text
+src/tutorial/practice/** -text
+src/jpeg-rows.js -text
+
+# Preserve upstream file bytes and the original spacing between bundled modules.
+vendor/onnxruntime-web/*.mjs whitespace=-blank-at-eol
+src/jpeg-rows.js whitespace=-blank-at-eol
+src/studio/*.js whitespace=-blank-at-eof
+src/tutorial/practice/*.srt whitespace=cr-at-eol,-blank-at-eof

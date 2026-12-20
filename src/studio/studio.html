@@ -1,0 +1,81 @@
+<section id="studio" aria-label="自由拼图与主体合成" hidden>
+  <div id="sLeft">
+    <div id="sTabs" role="group" aria-label="编辑工具">
+      <button data-panel="paper"><i data-i="PanelTop"></i>画布</button>
+      <button data-panel="photo"><i data-i="Image"></i>图片</button>
+      <button data-panel="edge"><i data-i="PenTool"></i>边界</button>
+      <button data-panel="ai"><i data-i="ScanLine"></i>抠图</button>
+      <button data-panel="label"><i data-i="Captions"></i>标注</button>
+      <button data-panel="wm"><i data-i="Stamp"></i>水印</button>
+    </div>
+    <div id="sPanel" class="sScroll"></div>
+    <div class="sPrivacy"><i data-i="ShieldCheck"></i>照片与抠图均在本机处理</div>
+  </div>
+  <div id="sStage">
+    <div id="sBar">
+      <button data-tool="move" title="移动图层 (V)"><i data-i="MousePointer2"></i><span>移动</span></button>
+      <button data-tool="crop" title="固定边界，调整照片取景 (C)"><i data-i="Crop"></i><span>取景</span></button>
+      <b></b>
+      <button id="sExchange" data-action="swapAreas" title="交换照片位置" aria-label="交换照片位置" hidden><i data-i="ArrowLeftRight"></i><span>交换</span></button>
+      <button data-tool="split" title="分割画布 (S)"><i data-i="PanelsTopLeft"></i><span>分割画布</span></button>
+      <button data-tool="clip" title="给选中图片画边界 (M)"><i data-i="PenTool"></i><span>画蒙版</span></button>
+      <button data-tool="ai" title="一键抠图或局部修边"><i data-i="ScanLine"></i><span>抠图</span></button>
+      <div class="space"></div>
+      <button data-tool="pan" title="平移视图，或按住空格拖动"><i data-i="Hand"></i></button>
+      <button data-action="toggleLayers" id="sLayerBtn" title="图层列表"><i data-i="Layers"></i><span>图层</span></button>
+    </div>
+    <div id="sBoard">
+      <div id="sPaper" class="sChecks">
+        <canvas id="sCanvas" aria-label="编辑画布"></canvas>
+        <svg id="sOverlay" xmlns="http://www.w3.org/2000/svg" aria-label="画布编辑手柄"></svg>
+      </div>
+      <div id="sWelcome">
+        <div class="sWelcomeIcon"><i data-i="ImagePlus"></i></div>
+        <h2>拖入第一张照片</h2>
+        <p>自由摆放图片，或先画线分割画布</p>
+        <div class="sRow"><button class="primary" data-action="add">添加照片</button><button class="sSoft" data-tool="split">先分割画布</button></div>
+      </div>
+      <div id="sDrop" hidden>松开添加照片</div>
+      <div id="sPointer" hidden></div>
+      <div id="sExchangeHint" role="status" hidden></div>
+      <div id="sHint" role="status" hidden></div>
+      <div id="sPending" hidden></div>
+    </div>
+    <div id="sBottom">
+      <button id="sSize" data-action="size" title="画布尺寸"></button>
+      <div class="sZoom">
+        <button data-action="minus" title="缩小视图"><i data-i="Minus"></i></button>
+        <button data-action="fit" id="sScale" title="适应窗口">100%</button>
+        <button data-action="plus" title="放大视图"><i data-i="Plus"></i></button>
+        <button data-action="fit" title="适应窗口"><i data-i="Maximize"></i></button>
+      </div>
+      <button data-action="help" class="icon" title="自由拼图帮助"><i data-i="CircleHelp"></i></button>
+    </div>
+    <div id="sShelf">
+      <button class="dark" data-action="add"><i data-i="ImagePlus"></i>添加照片</button>
+      <div id="sMaterials"></div>
+      <button data-action="reuse" class="link" title="将模板拼图中的图片加入素材栏">从模板取图</button>
+    </div>
+  </div>
+  <div id="sLayerShade"></div>
+  <div id="sRight" aria-label="图层管理">
+    <div class="sRow sLayerHead"><h2>图层 <span id="sLayerCount"></span></h2><span class="space"></span>
+      <button data-action="multiSelect" title="多选与编组" class="sIcon"><i data-i="ListChecks"></i></button>
+      <button data-action="add" title="添加图层" class="sIcon"><i data-i="Plus"></i></button>
+      <button data-action="toggleLayers" title="关闭图层面板" class="sIcon sRightClose"><i data-i="X"></i></button>
+    </div>
+    <div class="sRow" id="sLayerCommands"></div>
+    <div id="sLayers" class="sScroll"></div>
+    <div id="sBackground"></div>
+    <div class="sRow sArrange" id="sArrange"></div>
+  </div>
+</section>
+<input id="sPick" type="file" accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp" multiple hidden>
+<input id="sLoad" type="file" accept=".dieying,.pintu,.dylayout,.json" hidden>
+<dialog id="sDialog" class="sDialog"></dialog>
+<dialog id="sView" class="sDialog"><button class="icon" data-action="viewClose" aria-label="关闭预览"><i data-i="X"></i></button><canvas class="sChecks" id="sBig"></canvas></dialog>
+<dialog id="sWait" class="sDialog">
+  <div class="sRow"><h2 id="sWaitTitle"></h2><span class="space"></span><output id="sWaitPercent"></output></div>
+  <progress id="sProgress" value="0" max="1"></progress>
+  <div class="sRow"><small id="sWaitNote" role="status"></small><span class="space"></span><button class="link" id="sCancelWait">取消</button></div>
+</dialog>

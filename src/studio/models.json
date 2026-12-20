@@ -1,0 +1,26 @@
+{
+  "wasm": {
+    "label": "本地计算引擎",
+    "sha": "71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4",
+    "file": "ort-wasm-simd-threaded.wasm",
+    "size": 11210254
+  },
+  "quick": {
+    "label": "自动抠图",
+    "sha": "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8",
+    "file": "u2netp.onnx",
+    "size": 4574861
+  },
+  "vision": {
+    "label": "目标识别",
+    "sha": "cce23c7b2e5d4f330932738fb67ba518e04b0d99ccdd1cccd22a7da4e01f2971",
+    "file": "vision_encoder_quantized.onnx",
+    "size": 8882165
+  },
+  "decoder": {
+    "label": "轮廓分割",
+    "sha": "cb90b279f549d2cab7fd6e20c38522438c65d84bdcca3d2a764cff7d857fdce2",
+    "file": "prompt_encoder_mask_decoder_quantized.onnx",
+    "size": 4903810
+  }
+}

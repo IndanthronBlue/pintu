@@ -1,0 +1,13 @@
+{
+  "name": "dieying-pintu",
+  "private": true,
+  "description": "叠映拼图，面向自然摄影的浏览器拼图与主体合成工具",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "pages": "node scripts/build.cjs --pages",
+    "start": "node scripts/serve.cjs",
+    "test": "node --test tests/*.test.cjs"
+  }
+}
