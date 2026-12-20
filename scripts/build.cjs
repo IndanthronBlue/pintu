@@ -18,7 +18,7 @@ const timed = rows => json(rows).replace(/("start":\d+),/g, '$1.0,');
 function withLicense(html, editor) {
   const notices = [
     'Dieying Pintu · https://github.com/IndanthronBlue/pintu',
-    'The MIT license covers original software code only.',
+    'The MIT license covers original software and the original feather and fur model.',
     'Photographs, artwork, video and lesson content are excluded.',
     text('LICENSE')
   ];
@@ -85,7 +85,13 @@ function tutorial(offline) {
   const files = require('../src/tutorial/files.json').map(item => ({
     ...item, uri: inline('src/tutorial/practice/' + item.name, 'application/octet-stream')
   }));
+  const seconds = Math.round(timeline.duration);
+  const display = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2,'0')).join(':');
   const values = {
+    '%%TOTAL%%': String(timeline.duration),
+    '%%DURATION%%': display,
+    '%%FILMHASH%%': timeline.sha256 || '',
+    '%%COUNT%%': String(chapters.length),
     '%%CHAPTERS%%': timed(chapters),
     '%%CUES%%': timed(require('../src/tutorial/cues.json')),
     '%%FILES%%': json(files),
@@ -95,18 +101,23 @@ function tutorial(offline) {
   };
   if (!offline) {
     values['%%PLAYER%%'] = src('tutorial/player.js');
-    values['%%TOTAL%%'] = String(timeline.duration);
+    values['%%FILMSIZE%%'] = timeline.sizeMB + ' MB';
   }
   const template = src('tutorial/' + (offline ? 'offline' : 'online') + '.tpl');
   return withLicense(fill(template, values), false);
 }
 
 function build(pages = false) {
+  if (pages && (!/^[a-f0-9]{64}$/.test(timeline.sha256) || !(timeline.sizeMB > 0))) {
+    throw Error('Missing tutorial MP4 metadata. Check src/tutorial/chapters.json');
+  }
   const payload = ai.models(!pages);
   const base = editor();
   const site = pages ? '' : 'dist/site/';
   const output = {
-    [site + 'index.html']: addTutorialLink(base),
+    [site + 'index.html']: addTutorialLink(base.replace('<script id="sSegWorker"',
+      '<script id="sEdgeModel" type="text/plain">' + read('ai/' + ai.meta.edge.file).toString('base64') +
+      '</script>\n<script id="sSegWorker"')),
     [site + 'tutorial/index.html']: tutorial(false)
   };
   const assets = [
@@ -117,7 +128,7 @@ function build(pages = false) {
   for (const asset of assets) fs.accessSync(path.join(root, asset), fs.constants.R_OK);
   if (!pages) {
     const marker = '<script id="sSegWorker"';
-    output['dist/offline/叠映拼图.html'] = fill(base, { [marker]: payload + marker });
+    output['dist/offline/叠映拼图.html'] = addTutorialLink(fill(base, { [marker]: payload + marker }), true);
     output['dist/offline/叠映拼图教程导航.html'] = tutorial(true);
     for (const asset of assets) {
       const file = path.join(root, site, asset);

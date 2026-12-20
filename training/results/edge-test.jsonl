@@ -1,0 +1,10 @@
+{"group": "all", "n": 12000, "seed_mae": 0.0630512062271714, "output_mae": 0.03065827919691507, "partial_mae": 0.11424048510834488, "predicted_error": 0.02797317747352645}
+{"group": "plume", "n": 3000, "seed_mae": 0.07349532842636108, "output_mae": 0.034016579389572144, "partial_mae": 0.11967893689870834, "predicted_error": 0.03052566759288311}
+{"group": "fur", "n": 3000, "seed_mae": 0.05667749419808388, "output_mae": 0.03223198279738426, "partial_mae": 0.11387690156698227, "predicted_error": 0.02962775155901909}
+{"group": "whisker", "n": 3000, "seed_mae": 0.053162023425102234, "output_mae": 0.026154741644859314, "partial_mae": 0.10540603846311569, "predicted_error": 0.02401871234178543}
+{"group": "wing", "n": 3000, "seed_mae": 0.06887003972052541, "output_mae": 0.030229801215165327, "partial_mae": 0.11801271734815277, "predicted_error": 0.02772058110459087}
+{"group": "bark", "n": 2400, "seed_mae": 0.06789562761245178, "output_mae": 0.035557814226710886, "partial_mae": 0.12904702240851296, "predicted_error": 0.03189251330147575}
+{"group": "grass", "n": 2400, "seed_mae": 0.06654244778309248, "output_mae": 0.037360111671115796, "partial_mae": 0.13325614081182593, "predicted_error": 0.03308245151080579}
+{"group": "twigs", "n": 2400, "seed_mae": 0.06576066035098241, "output_mae": 0.03665832186211143, "partial_mae": 0.1322398699037078, "predicted_error": 0.03143737480325702}
+{"group": "plain", "n": 2400, "seed_mae": 0.0564705637576238, "output_mae": 0.019196449153581246, "partial_mae": 0.07309596714916554, "predicted_error": 0.02009645575094813}
+{"group": "defocus", "n": 2400, "seed_mae": 0.058586731631706544, "output_mae": 0.024518699071055985, "partial_mae": 0.10360087957831038, "predicted_error": 0.023357092001145552}

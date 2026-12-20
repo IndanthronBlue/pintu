@@ -1,0 +1,7 @@
+# Reference training environment on macOS arm64, Python 3.12
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+torch==2.8.0
+onnx==1.19.1
+onnxruntime==1.23.2
+protobuf==7.37.1

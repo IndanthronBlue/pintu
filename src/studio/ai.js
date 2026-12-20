@@ -1,14 +1,20 @@
 function clearAI(){
   endPeek();
-  stopDraft(draftAI);if(engine?.model==='point'||engine?.model==='matte')stopEngine();
+  stopDraft(draftAI);if(engine&&engine.model!=='quick')stopEngine();
   releaseInspection();
   draftAI=null;aiNew=false;aiTool='';showGhost=false;showBase='scene';$('sPointer').hidden=true;
 }
 function aiTools(){
   const l=active(),a=picStore.get(l?.key);
-  const localInfo=group('本机识别',note(embedded?'已内置自动与点选模型。照片不会离开设备。':
-    '首次自动或框选约 15.8 MB，点选约 25.0 MB。两者共用计算引擎。支持缓存，照片不会上传。')+
-    (cacheMessage?note(cacheMessage):'')+note('只提取照片中可见的内容。换背景或拼合多次拍摄时，请按发布用途说明合成。')+row(link('licenses','模型与开源许可'),'sGap'));
+  const cost=k=>mb(neededModels(k).reduce((s,key)=>s+aiFiles[key].size,0));
+  const lesson=embedded?'./叠映拼图教程导航.html':'./tutorial/';
+  const localInfo=group('本机识别',note(embedded?'已内置通用、动物、点选和边缘模型。照片不会离开设备。':
+    '首次一键或框选约 '+cost('quick')+'，野生动物约 '+cost('wild')+'，点选约 '+cost('point')+'。共用引擎，已缓存的组件无需重复下载。照片不会上传。')+
+    (cacheMessage?note(cacheMessage):'')+note('只提取照片中可见的内容。换背景或拼合多次拍摄时，请按发布用途说明合成。')+
+    row(`<a class="link" href="${lesson}#chapter=15" target="_blank" rel="noopener noreferrer">林鸟识别教程</a>`+grow+
+      `<a class="link" href="${lesson}#chapter=12" target="_blank" rel="noopener noreferrer">羽毛修边教程</a>`,'sGap')+
+    row(link('licenses','模型与开源许可')+(embedded?'':grow+
+      '<a class="link" href="https://github.com/IndanthronBlue/pintu/releases/download/tutorial-v1.4/dieying-offline-v1.4.zip" target="_blank" rel="noopener noreferrer" title="下载离线编辑器、完整教程和导航">下载离线版</a>'),'sGap'));
   const bgSection=group('合成背景',grid(btn('background',D.bg.photo?'更换背景':'选择背景','ImagePlus')+btn('useTray','从素材选','Images',null,'',!D.tray.length))+
     (D.bg.photo?row(btn('bgEdit','背景取景','Crop',null,'sBtn sGrow')+btn('lockBg',D.bg.locked?'已锁定':'锁定背景',D.bg.locked?'Lock':'LockOpen',D.bg.locked,'sBtn')):''));
   if(!a)return bgSection+group('提取主体',btn('add','添加主体照片','ImagePlus',null,'primary sFull')+
@@ -19,10 +25,11 @@ function aiTools(){
   const compare=inspectionTools();
   if(draftAI)return draftAI.kind==="local"?localTools(draftAI):promptTools(draftAI);
   const has=!!l.mask||l.strokes.length>0;
-  let output=group(has?'重新选择':'提取主体',btn('autoAI','一键抠图','ScanLine',null,'primary sFull')+
+  let output=group(has?'重新选择':'提取主体',grid(btn('autoAI','一键抠图','ScanLine',null,'primary')+
+      btn('wildAI','野生动物','Feather'))+
     grid(btn('pointAI','点选主体','MousePointerClick',aiTool==='point')+btn('boxAI','框选抠图','Scan',aiTool==='box'))+
     (has?row(btn('moreAI',aiNew?'请选择下一只主体':'从原片再提取一个','CopyPlus',aiNew,'sBtn sFull'),'sGap'):'')+
-    note(aiNew?'点选或框选另一只鸟，确认后成为独立图层。':'小目标先框选。预览中可连续补选或排除，也能拖动标记和选框。'),
+    note(aiNew?'可在「野生动物」中选单只，也可点选或框选另一只，确认后成为独立图层。':'林鸟、草丛或树皮上的动物，试「野生动物」。可按个体选择，再画框或分区细搜。'),
     link('add','加照片'));
   if(l.mask)output+=repairTools(l);
   output+=group('对照检查',compare+row(link('single','单独导出透明 PNG')+grow+link('original','保存原图'),'sGap'));
@@ -82,7 +89,7 @@ function matchBackground(){
 Object.assign(actions,{
   restoreOpacity:()=>transact(()=>{const l=active(),g=groupOf(l);if(!l.opacity)l.opacity=100;if(g?.opacity===0)g.opacity=100}),
   reveal:()=>transact(()=>{const l=active();l.visible=true;if(groupOf(l))groupOf(l).visible=true}),
-  autoAI:()=>startAI('quick'),pointAI:()=>setAiTool('point'),boxAI:()=>setAiTool('box'),
+  autoAI:()=>startAI('quick'),wildAI:()=>startAI('wild'),pointAI:()=>setAiTool('point'),boxAI:()=>setAiTool('box'),
   moreAI:()=>{aiNew=!aiNew;aiTool=aiNew?'point':'';showBase=aiNew?'original':'scene';update()},
   keep:()=>setAiTool('keep'),erase:()=>setAiTool('erase'),
   base:chooseBase,compare:()=>chooseBase(showBase==='original'?'scene':'original'),

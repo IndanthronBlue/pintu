@@ -418,6 +418,14 @@ body.studioMode .studioActions{display:contents}
 #sPending button:disabled{opacity:.52}
 #sPanel .sGroup:has([data-action=aiMode]) .sGrid:has([data-action=aiUndo]){margin-top:10px}
 #sPanel .sChips:has([data-action=variant]){flex-wrap:wrap}
+#sPanel .sChips:has(.sAnimal){align-items:stretch}
+#sPanel .sChips .sAnimal{display:inline-flex;gap:5px;padding:4px 7px;line-height:1.3}
+#sPanel .sAnimal img{width:30px;height:30px;object-fit:contain;border-radius:4px}
+#sPanel .sChips .sAnimal:hover{border-color:#ff9870}
+#sPanel [data-action=wildAI]{border-color:#f5c0af;color:#a23a1d;background:#fff8f4}
+#sPanel [data-action=wildAI]:hover{border-color:#ff724c;background:#ffede7}
+#sPanel .sChips .sAnimal[aria-pressed=true]{border-color:#ff724c}
+#sPanel [data-action=aiSeparate]{font-size:13px}
 @media (pointer:coarse){
  #sPanel .sPointList button,#sPanel [data-action^=ai],#sPanel [data-action^=local],#sPanel [data-action=base],#sPanel [data-action=variant],#sPanel [data-action=nativeView],#sPanel [data-action$=AI],#sPanel [data-action=confirm],#sPanel [data-action=cancel],#sPending button{min-height:44px;min-width:44px}
 }

@@ -3,10 +3,44 @@
 // tensor graph can be used, and it lives in memory until unloaded.
 const matteFile={size:27499369,sha:'8216103d998864e122333e17d7d346feb1d6558d96bf08695a9838dba4f114e0'};
 function enhancementTools(d){
-  if(!memory.has('matte'))return row(chip('基础精修')+grow+link('localAbout','本地增强模型 · 可选','',d.busy),'sGap');
-  return choices('localModel',{basic:'基础精修',matte:'ViTMatte'},d.enhanced?'matte':'basic')+
+  const methods={basic:'基础精修'};
+  if(d.style==='hair')methods.edge='羽毛模型';
+  if(memory.has('matte'))methods.matte='ViTMatte';
+  const select=Object.keys(methods).length>1?choices('localModel',methods,d.enhanced?'matte':d.learned?'edge':'basic',Object.keys(methods).length):'';
+  const help=d.learned?note('羽毛与毛发模型只调整边缘，用原片纹理区分细毛和枝叶。'):'';
+  if(!memory.has('matte'))return select+help+row(link('localAbout','其他本地模型 · 可选','',d.busy),'sGap');
+  return select+help+
     row(chip('本页已载入 · 27.5 MB')+grow+link('localUnload','移除模型','',d.busy),'sGap')+
     (d.enhanced?note('实验模型占用更多内存，每块可能需要数秒。请对照检查细羽末端和近色背景。'):'');
+}
+async function chooseEdge(d,enabled,rerun=false){
+  if(!validDraft(d)||d.kind!=='local'||d.busy||d.style!=='hair')return;
+  if(enabled&&!embedded&&!memory.has('wasm')&&!approved.has('wasm')){
+    const saved=await cached('wasm');
+    if(saved&&await validBytes(saved,aiFiles.wasm))memory.set('wasm',saved);
+    if(!validDraft(d)||d.busy||d.style!=='hair')return;
+    if(!memory.has('wasm')){
+      modal('需要本机计算引擎',note('羽毛模型已内置，还需从本站下载 '+mb(aiFiles.wasm.size)+' 的共享引擎。照片仅在本机处理。')+
+        row(btn('close','继续用基础版','',null,'sBtn sGrow')+btn('localEdgeApprove','允许下载','Download',null,'primary sGrow'),'sOk'));
+      return;
+    }
+  }
+  // Keep the last preview until the replacement has produced usable patches.
+  if(rerun&&d.results.length){
+    if(!localCanRun(d)){say('请先缩小处理范围');return}
+    d.savedPreview={results:d.results,before:d.before,learned:d.learned,enhanced:d.enhanced,hideMarks:d.hideMarks};
+  }
+  d.learned=enabled;d.enhanced=false;d.warning='';
+  if(rerun){
+    d.results=[];d.before=false;
+    await runLocal();
+  }else syncDraft(false);
+}
+function restorePreview(d){
+  if(!d.savedPreview)return false;
+  Object.assign(d,d.savedPreview);
+  delete d.savedPreview;
+  return true;
 }
 function modelInfo(){
   modal('可选的本地增强模型',
@@ -28,7 +62,7 @@ async function chooseMatte(d){
       return;
     }
   }
-  d.enhanced=true;d.warning='';syncDraft(false);
+  d.enhanced=true;d.learned=false;d.warning='';syncDraft(false);
 }
 $('sMatteFile').onchange=async e=>{
   const d=draftAI,file=e.target.files[0];
@@ -74,6 +108,13 @@ Object.assign(actions,{
   localAbout:modelInfo,
   localImport:()=>{closeModal();$('sMatteFile').value='';$('sMatteFile').click()},
   localApprove:()=>{closeModal();approved.add('wasm');chooseMatte(draftAI)},
-  localModel:k=>{const d=draftAI;if(d.busy)return;if(k==='matte')chooseMatte(d);else{d.enhanced=false;syncDraft(false)}},
+  localEdgeApprove:()=>{closeModal();approved.add('wasm');chooseEdge(draftAI,true,!!draftAI?.results?.length)},
+  localRecompute:()=>chooseEdge(draftAI,!draftAI.learned,true),
+  localModel:k=>{
+    const d=draftAI;if(d.busy)return;
+    if(k==='matte')chooseMatte(d);
+    else if(d.style==='hair')chooseEdge(d,k==='edge');
+    else{d.enhanced=d.learned=false;syncDraft(false)}
+  },
   localUnload:()=>{if(draftAI.busy)return;if(engine?.model==='matte')stopEngine();memory.delete('matte');draftAI.enhanced=false;syncDraft(false)}
 });

@@ -57,8 +57,9 @@ function colourField(rgba,seed,w,h){
   }
   return {cols,values};
 }
-function estimateDetail({rgba,seed,w,h,style,proposal,automatic}){
-  if(w>512||h>512||w*h!==seed.length||rgba.length!==w*h*4||proposal&&proposal.length!==seed.length)throw Error('局部数据尺寸异常');
+function estimateDetail({rgba,seed,w,h,style,proposal,automatic,neural}){
+  if(w>512||h>512||w*h!==seed.length||rgba.length!==w*h*4||proposal&&proposal.length!==seed.length||
+    neural&&neural.length!==2*seed.length)throw Error('局部数据尺寸异常');
   const field=colourField(rgba,seed,w,h),grid=field.values,stride=field.cols*9;
   const soft=style==='soft',hard=style==='hard';
   // A target opacity and a colour target each have their own confidence.
@@ -75,6 +76,10 @@ function estimateDetail({rgba,seed,w,h,style,proposal,automatic}){
     const support=v[8],hasF=v[7],alpha=seed[i]/255;
     if(support<.005){
       if(proposal){out[k]=proposal[i];out[k+1]=255}
+      else if(neural&&alpha>.01&&alpha<.99){
+        out[k]=neural[i];
+        out[k+1]=180*(1-ramp(.14,.37,neural[i+w*h]/255));
+      }
       continue;
     }
     const br=v[0]/support,bg=v[1]/support,bb=v[2]/support,noise=v[3]/support;
@@ -85,7 +90,7 @@ function estimateDetail({rgba,seed,w,h,style,proposal,automatic}){
     const trust=ramp(10+2.6*noise,33+4*noise,contrast)*Math.min(1,hasF/support);
     const along=bound01((fr*r+fg*g+fb*b)/(1+contrast*contrast));
     const cleanSignal=ramp((soft?1.45:2.1)*noise+2,3.8*noise+5,delta);
-    let value=along,weight=trust;
+    let value=along,weight=trust,trail=0;
     if(flat>.01){
       // A missed narrow feather may be far from any confident foreground
       // seed. Estimate its local contrast against a stable background.
@@ -140,9 +145,9 @@ function estimateDetail({rgba,seed,w,h,style,proposal,automatic}){
       // On a broad, smooth transition, the colour line is a better signal
       // than the local peak of a thin strand. Require agreement with both
       // the original opacity and the local colours before relaxing the edge.
-      if(trust>.1&&alpha<.92&&noise<7&&contrast>55){
+      if(trust>.1&&alpha<.95&&noise<12&&contrast>55){
         const away=Math.sqrt(Math.max(0,delta*delta-along*along*contrast*contrast));
-        const matched=trust*(1-ramp(5,9,noise))*(1-ramp(5+3*noise,19+3*noise,away))*(1-ramp(.12,.29,Math.abs(along-alpha)));
+        const matched=trust*(1-ramp(6,12,noise))*(1-ramp(5+2*noise,19+3*noise,away))*(1-ramp(.17,.37,Math.abs(along-alpha)));
         let peak=0;
         for(let dy=-2;dy<=2;dy+=2)for(let dx=-2;dx<=2;dx+=2){
           const q=((y+dy)*w+x+dx)*4;
@@ -150,10 +155,53 @@ function estimateDetail({rgba,seed,w,h,style,proposal,automatic}){
             peak=Math.max(peak,(rgba[q]-rgba[j])**2+(rgba[q+1]-rgba[j+1])**2+(rgba[q+2]-rgba[j+2])**2);
           }
         }
-        const diffuse=1-ramp(.14,.32,Math.sqrt(peak)/contrast);
-        value+=(along-value)*matched*diffuse;
+        const diffuse=1-ramp(.18,.44,Math.sqrt(peak)/contrast);
+        trail=matched*diffuse;
+        value+=(along-value)*trail;
+        weight=Math.max(weight,support*trail);
       }
-      if(weight<.02)continue;
+      if(weight<.02&&!neural)continue;
+    }
+    if(neural){
+      // On a flat sky the colour solver can follow an isolated flight
+      // feather far from the core. On textured backgrounds prefer the
+      // learned local estimate, damped by its predicted absolute error.
+      const prediction=neural[i]/255,uncertainty=neural[w*h+i]/255;
+      const reliable=1-ramp(.11,.38,uncertainty);
+      const texture=ramp(5,15,noise);
+      const anchored=ramp(0,.15,Math.min(alpha,1-alpha));
+      const uniform=1-ramp(7,15,noise);
+      const separated=ramp(34,80,Math.max(contrast,delta));
+      const keepFlat=uniform*separated;
+      let strength=(.88+.11*anchored)*(.30+.70*reliable)*(1-keepFlat);
+      if(automatic){
+        // Colour projections on broad, clean motion trails are more
+        // trustworthy than a network trained mainly on in-focus strands.
+        strength*=1-trail;
+        // A flat area between neighbouring shafts can resemble a fine
+        // strand in a small learned patch. Respect a confident background
+        // match instead of filling the space between the two feathers.
+        if(prediction>value&&value<.15&&flat>.2){
+          const clear=1-ramp(2+1.6*noise,7+2.9*noise,delta);
+          strength*=1-flat*clear*ramp(.3,.85,weight);
+        }
+        if(alpha<.03&&weight>.9&&noise<6)strength*=1-ramp(12,39,delta);
+        if(alpha<.012)strength*=1-.76*texture;
+        if(alpha>.97)strength*=.5*(1-.5*texture);
+        if(alpha<.02&&prediction<.08||alpha>.98&&prediction>.92)strength=0;
+      }
+      if(alpha<.05&&noise<9&&delta>42&&value>prediction&&weight>.8)strength=0;
+      if(automatic&&value>prediction&&alpha<.64&&flat>.2){
+        // A flat sky with a clean contrast peak is strong evidence for
+        // a real shaft, even if the learned mask drops its narrow tip.
+        const signal=ramp(2+2*noise,7+4*noise,delta);
+        const strand=ramp(.15,.55,value)*ramp(.3,.85,weight);
+        strength*=1-signal*strand*flat;
+      }
+      const classical=weight*(1-strength);
+      weight=classical+strength;
+      if(weight<.015)continue;
+      value=(value*classical+prediction*strength)/weight;
     }
     if(proposal){
       const learned=proposal[i]/255;

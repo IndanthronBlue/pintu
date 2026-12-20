@@ -99,7 +99,8 @@ self.onmessage=async({data})=>{
       ort.env.wasm.wasmBinary=new Uint8Array(data.models.wasm);
       ort.env.logLevel='error';
     }
-    const run=data.method==='quick'?automatic:data.method==='matte'?localMatte:interactive;
+    const run=data.method==='edge'?edgePrediction:data.method==='wild'?wildlife:
+      data.method==='quick'?automatic:data.method==='matte'?localMatte:interactive;
     const candidates=(await run(data.input,data.models)).filter(Boolean);
     candidates.sort((a,b)=>b.score-a.score);
     self.postMessage({candidates},candidates.map(c=>c.alpha.buffer));

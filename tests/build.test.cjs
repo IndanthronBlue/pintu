@@ -29,13 +29,17 @@ test('源码构建的两个网页与仓库发布页一致', () => {
   }
   const html = site('index.html');
   assert.ok(html.includes('href="./tutorial/"'));
+  assert.ok(html.includes('tutorial-v1.4/dieying-offline-v1.4.zip'));
+  assert.ok(Buffer.from(block(html, 'sEdgeModel'), 'base64').equals(read('ai/' + meta.edge.file)));
   assert.ok(!html.includes('id="sOffline-'));
   for (const id of ['stripWorker', 'sSegWorker', 'sDetailWorker']) new vm.Script(block(html, id));
 });
 
 test('离线编辑器包含完整模型、引擎和许可', () => {
   const html = offline('叠映拼图');
-  assert.ok(!html.includes('id="tutorialLink"'));
+  assert.ok(html.includes('href="./叠映拼图教程导航.html"'));
+  assert.ok(!html.includes('href="./tutorial/"'));
+  assert.ok(!html.includes('id="sEdgeModel"'));
   for (const [key, file] of Object.entries(meta)) {
     const bytes = Buffer.from(block(html, 'sOffline-' + key), 'base64');
     assert.ok(bytes.equals(read('dist/site/ai/' + file.file)), file.file);
@@ -46,12 +50,25 @@ test('离线编辑器包含完整模型、引擎和许可', () => {
 });
 
 test('教程每条讲解都能定位到对应章节，离线导航含跟练资料', () => {
-  const { chapters, duration } = require('../src/tutorial/chapters.json');
+  const { chapters, duration, sha256, sizeMB } = require('../src/tutorial/chapters.json');
   const cues = require('../src/tutorial/cues.json');
-  assert.equal(chapters.length, 15);
+  assert.match(sha256,/^[a-f0-9]{64}$/);
+  assert.ok(Number.isInteger(sizeMB) && sizeMB > 0);
+  assert.equal(chapters.length, 19);
   assert.equal(chapters[0].start, 0);
-  assert.equal(cues.length, 211);
+  assert.equal(cues.length, 252);
+  assert.equal(new Set(cues.map(c => c.key)).size, cues.length);
+  for (const html of [offline('叠映拼图教程导航'), site('tutorial/index.html')]) {
+    assert.ok(!/%%[A-Z]+%%|undefined MB|V1\.3/.test(html));
+    for (const m of html.matchAll(/class="jump" data-key="([^"]+)"/g)) {
+      assert.ok(cues.some(c => c.key === m[1]), m[1]);
+    }
+    assert.ok(html.includes(String(duration)));
+    assert.ok(html.includes('name="dieying-video-sha256" content="' + sha256 + '"'));
+    assert.ok(html.includes(chapters.length + ' 章'));
+  }
   for (let i = 0; i < chapters.length; i++) {
+    if (i) assert.ok(chapters[i].start > chapters[i-1].start);
     const file = 'dist/site/tutorial/media/ch' + String(i).padStart(2, '0') + '.mp4';
     assert.ok(fs.statSync(path.join(root, file)).size > 0);
     assert.ok(cues.some(cue => cue.id === i));
@@ -61,6 +78,13 @@ test('教程每条讲解都能定位到对应章节，离线导航含跟练资�
     assert.ok(cue.start < (chapters[cue.id + 1]?.start ?? duration));
   }
   const guide = offline('叠映拼图教程导航');
+  const web = site('tutorial/index.html');
+  assert.ok(web.includes(sizeMB + ' MB'));
+  assert.ok(web.includes('tutorial-v1.4/dieying-tutorial-1080p.mp4'));
+  assert.ok(web.includes('tutorial-v1.4/dieying-offline-v1.4.zip'));
+  assert.equal(cues.find(c => c.key === 'wild:24').id, 17);
+  assert.equal(cues.find(c => c.key === 'cut:13').id, 12);
+  assert.equal(cues.find(c => c.key === 'wild:3').id, 15);
   assert.ok(guide.includes('叠映拼图使用教程.mp4'));
   assert.ok(guide.includes(read('tutorial/practice.zip').toString('base64')));
   assert.ok(site('tutorial/index.html').includes('./practice.zip'));

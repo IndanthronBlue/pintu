@@ -39,9 +39,24 @@ function draftBar(d){
     (d.kind==='local'?btn('aiBefore',d.before?'查看结果':'修前对照'):
     btn('compare',showBase==='original'?'查看结果':'查看原图'))+cancel+accept;
 }
+function optionButton(d,m,i){
+  const name=(m.label||'轮廓 '+(i+1))+(m.missed?.length?' · 冲突':'');
+  const selected=!d.before&&d.index===i;
+  if(m.kind!=='individual'||d.options[0]?.kind!=='all')return btn('variant',name,'',selected,'',d.busy,i);
+  const photo=subjectThumb(d.owner,{mask:m,clean:true});
+  return `<button class="sAnimal" data-action="variant" data-value="${i}"${pressed(selected)}${d.busy?' disabled':''}>
+    ${thumbs(photo,'sChecks')}<span>${esc(name)}</span></button>`;
+}
 function promptTools(d){
   const l=d.owner,n=d.points.length,paused=d.points.filter(p=>d.method!=='point'||!insideFrame(p,d.frame)).length;
-  const all=d.options[0]?.label,summary=paused?' · 暂停 '+paused+' 个':'';
+  const all=d.options[0]?.kind?d.options[0]?.kind==='all':d.options[0]?.label;
+  const summary=paused?' · 暂停 '+paused+' 个':'';
+  const wild=d.method==='wild';
+  const search=wild?
+    row(chip(d.deep?'动物 · 分区细搜':'野生动物')+grow+link('aiWild',d.deep?'常规识别':'分区细搜','',d.busy)+
+      link('aiAuto','通用抠图','',d.busy),'sGap')+
+      note(d.deep?'已加查重叠区域，适合远处或藏在草丛中的小目标。':all?'个体按从左到右排列。漏掉小目标可点「分区细搜」。':'漏掉小目标可画选框，或点「分区细搜」放大检查。'):
+    row(link('aiWild',d.frame?'在框内找动物':'野生动物识别','',d.busy)+grow+chip('复杂背景'),'sGap');
   const marks=n?`<div class="sPointList" aria-label="提示点">${d.points.map((p,i)=>{
     const label=(p.label?'补选':'排除')+' '+(i+1),off=d.method!=='point'||!insideFrame(p,d.frame);
     return `<button data-action="aiFocus" data-value="${i}" class="${off?'paused':p.label?'plus':'minus'}" aria-pressed="${d.focus===i}" aria-label="${label}${off?'，已暂停':''}">${p.label?'＋':'−'}${i+1}</button>`;
@@ -52,16 +67,18 @@ function promptTools(d){
     d.home?row(link('aiFrameHome','恢复原框'),'sGap'):'';
   let html=group(d.create?'再提取一个主体':l.mask?'重新选择主体':'选择主体',
     choices('aiMode',{add:'＋ 补选',remove:'− 排除',frame:d.frame?'调选框':'画选框',...(all?{pick:'选单只'}:{})},d.mode,all?2:3)+
-    draftStatus(d)+frame+marks+draftHistory(d)+
+    draftStatus(d)+search+frame+marks+draftHistory(d)+
     (d.method!=='point'&&n?row(link('aiResume','恢复点选标记'),'sGap'):'')+
     (d.method==='point'?row(link('aiAuto',d.frame?'改用框选识别':'改用一键识别')+grow+chip(d.frame?'框内点选':'整图点选'),'sGap'):
-    note(all?'点画面选单只，也可切回全部主体。用补选和排除继续调整。':'点「＋ 补选」后先点目标中心，再点漏掉的部分。')));
+    note(all?'点画面选单只，也可切回全部主体。用补选和排除继续调整。':wild?'补选或排除会切换到点选模型，请先在目标中心加一个 ＋。':'点「＋ 补选」后先点目标中心，再点漏掉的部分。')));
   if(!d.options.length){
     html+=row(btn('cancel',d.previous?'保留原结果':'取消','',null,'sBtn sGrow')+btn('aiManual','手动修边','Brush',null,'sBtn sGrow'),'sGap');
   }else{
-    const options=d.options.map((m,i)=>btn('variant',(m.label||'轮廓 '+(i+1))+(m.missed?.length?' · 冲突':''),'',!d.before&&d.index===i,'',d.busy,i)).join('');
+    const options=d.options.map((m,i)=>optionButton(d,m,i)).join('');
+    const separate=individualMasks(d).length;
     const keep=!d.create&&hasRetouch(l);
     html+=group('轮廓对照',`<div class="sChips">${options}${d.previous?btn('aiBefore','上一版','',d.before):''}</div>`+
+      (separate>1?btn('aiSeparate','全部分成 '+separate+' 个图层','CopyPlus',null,'sBtn sFull sGap',d.busy):'')+
       (d.create?note('确认后新增独立图层，不复制旧笔画、标注和手绘边界。'):keep?
         row(btn('aiKeep',d.keep?'✓ 保留手工修边':'清除旧修边','',d.keep,'sBtn sGrow')+
           link('aiRaw',d.raw?'恢复修边':'仅看新识别','',!d.keep||d.before),'sGap')+
@@ -82,10 +99,15 @@ function setPromptMode(k){
 function pauseSelection(){
   const d=draftAI;if(!d)return;
   stopDraft(d);
-  d.status='已停止，原有结果已保留';d.warning='';
+  if(restorePreview(d)){
+    d.status='';d.warning='已停止重新计算，保留上次精修预览。';
+  }else{
+    d.status='已停止，原有结果已保留';d.warning='';
+  }
   syncDraft();
 }
 Object.assign(actions,{
+  aiSeparate:splitIndividuals,
   aiMode:setPromptMode,aiFrameHome:()=>draftFrame(draftAI.home),aiFrameAll:()=>draftFrame(null),
   aiFocus:k=>{const d=draftAI;d.focus=+k;d.hideMarks=false;syncDraft(false)},
   aiDelete:()=>editPrompts('remove',null,draftAI.focus),
@@ -97,6 +119,7 @@ Object.assign(actions,{
   aiKeep:()=>{draftAI.keep=!draftAI.keep;draftAI.raw=draftAI.before=false;adviseCandidate(draftAI);syncDraft()},
   aiRaw:()=>{draftAI.raw=!draftAI.raw;draftAI.before=false;adviseCandidate(draftAI);syncDraft()},
   aiAuto:()=>{const d=draftAI;pushDraft(d);d.method=d.frame?'box':'quick';d.mode=d.frame?'frame':'pick';requestSelection()},
+  aiWild:()=>{const d=draftAI;pushDraft(d);d.deep=d.method==='wild'&&!d.deep;d.method='wild';d.mode=d.frame?'frame':'pick';d.hideMarks=false;requestSelection()},
   aiResume:()=>{const d=draftAI;pushDraft(d);d.method='point';d.mode='add';d.hideMarks=false;requestSelection()},
   aiManual:()=>{cancelPending();$('sPanel').querySelector('[data-action=keep]')?.focus()},
   nativeView:toggleInspection

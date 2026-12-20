@@ -1,6 +1,6 @@
 // Expose one timeline to the chapter list, search and controls. The video element
 // only sees the chapter being viewed. No MP4 is requested before an interaction.
-const bookmark='dieying:pintu:tutorial-v1.3:seconds';
+const bookmark='dieying:pintu:tutorial-v1.4:seconds';
 let part=-1,position=0,pending=null,finished=false,lastSaved=-1,busyTimer,serial=0;
 function globalTime(){
  if(finished)return total;

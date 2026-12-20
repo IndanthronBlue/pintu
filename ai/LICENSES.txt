@@ -13,7 +13,46 @@ https://huggingface.co/Xenova/slimsam-77-uniform
 vision_encoder_quantized.onnx and prompt_encoder_mask_decoder_quantized.onnx
 Apache License 2.0
 
-Both sets of model weights are distributed unmodified. See the Apache license below.
+The U2NETP and SlimSAM files above are distributed unmodified.
+
+RTMDet-Ins S (COCO) — Copyright (c) OpenMMLab and MMDetection Contributors.
+Licensed under the Apache License, Version 2.0 (included below).
+https://github.com/open-mmlab/mmdetection/tree/main/configs/rtmdet
+Original checkpoint
+https://download.openmmlab.com/mmdetection/v3.0/rtmdet/rtmdet-ins_s_8xb32-300e_coco/rtmdet-ins_s_8xb32-300e_coco_20221121_212604-fdc5d7ec.pth
+Modified in 2026 by IndanthronBlue as rtmdet-ins-s-animals.onnx.
+Converted to ONNX, folded batch normalization, retained the ten COCO animal
+classification channels, mixed FP16 and per-channel INT8 weight storage,
+and moved instance decoding and mask filtering to the browser worker.
+https://github.com/IndanthronBlue/pintu/tree/main/training/wildlife
+
+Dieying Pintu feather and fur opacity estimator — feather-fur-v1.onnx
+Trained on procedural examples. Original model and training code
+https://github.com/IndanthronBlue/pintu/tree/main/training/edge
+
+MIT License
+
+Copyright (c) 2026 IndanthronBlue
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/

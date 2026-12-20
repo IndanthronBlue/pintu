@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="dieying-video-sha256" content="%%FILMHASH%%">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>叠映拼图 · 鸟类摄影实操教程</title>
 <link rel="icon" href="%%LOGO%%">
@@ -78,17 +79,17 @@ dialog{background:white;border:none;width:min(460px,92vw);color:var(--ink);paddi
  <section class="left" aria-label="教程视频">
   <div id="player" class="player paused first">
    <div class="screen">
-    <video id="video" playsinline preload="metadata" poster="%%POSTER%%" aria-label="叠映拼图 V1.3 使用教程，含中文语音与字幕"></video>
+    <video id="video" playsinline preload="metadata" poster="%%POSTER%%" aria-label="叠映拼图 V1.4 使用教程，含中文语音与字幕"></video>
     <button id="big" class="playBig" title="播放" aria-label="播放"><svg><use href="#i-play"/></svg></button>
     <div id="failed" class="failed" hidden><strong>选择本地教程视频</strong><p id="filehint">将导航与「叠映拼图使用教程.mp4」放在一起，或在这里选取视频。</p><label for="picker" class="btn" tabindex="0">选择 MP4 文件</label><input id="picker" type="file" accept=".mp4,video/mp4" hidden></div>
    </div>
    <div class="controls">
-    <div class="scrub" id="scrub"><div class="scrubBg"><div id="elapsed"></div><div id="markers"></div></div><output hidden id="hoverTime"></output><input type="range" id="seek" min="0" max="1336.633" value="0" step="0.05" aria-label="播放进度"></div>
+    <div class="scrub" id="scrub"><div class="scrubBg"><div id="elapsed"></div><div id="markers"></div></div><output hidden id="hoverTime"></output><input type="range" id="seek" min="0" max="%%TOTAL%%" value="0" step="0.05" aria-label="播放进度"></div>
     <div class="bar">
      <button id="play" class="mainPlay" aria-label="播放" title="播放或暂停（空格）"><svg><use href="#i-play"/></svg></button>
      <button id="prevStep" aria-label="上一步" title="上一步"><svg><use href="#i-back"/></svg></button>
      <button id="nextStep" aria-label="下一步" title="下一步"><svg><use href="#i-skip"/></svg></button>
-     <div class="figure"><b id="cur">00:00</b> / <span id="dur">22:17</span></div>
+     <div class="figure"><b id="cur">00:00</b> / <span id="dur">%%DURATION%%</span></div>
      <div class="space"></div>
      <button id="mute" aria-label="静音" title="静音或取消静音"><svg><use href="#i-vol"/></svg></button>
      <input type="range" min="0" max="1" value="1" step=".01" id="vol" aria-label="音量">
@@ -99,12 +100,12 @@ dialog{background:white;border:none;width:min(460px,92vw);color:var(--ink);paddi
   </div>
   <div class="now"><span class="chapterNum figure" id="num">00</span><h1 id="current">成图预览</h1><div class="space"></div><button class="round" id="prev" title="上一章" aria-label="上一章"><svg><use href="#i-prev"/></svg></button><button class="round" id="next" title="下一章" aria-label="下一章"><svg><use href="#i-next"/></svg></button></div>
   <p id="desc"></p>
-  <div class="quick"><small>快速定位</small><button class="jump" data-key="labels:17">批量填学名 <time>06:20</time></button><button class="jump" data-key="free:6">拖动换图 <time>09:42</time></button><button class="jump" data-key="free:31">调整曲线 <time></time></button><button class="jump" data-key="cut:8">一键抠图 <time>17:37</time></button></div>
+  <div class="quick"><small>快速定位</small><button class="jump" data-key="labels:17">批量填学名 <time></time></button><button class="jump" data-key="free:6">拖动换图 <time></time></button><button class="jump" data-key="free:31">调整曲线 <time></time></button><button class="jump" data-key="cut:8">一键抠图 <time></time></button><button class="jump" data-key="cut:13">羽毛修边 <time></time></button><button class="jump" data-key="cut:27">保护笔 <time></time></button><button class="jump" data-key="wild:3">林鸟识别 <time></time></button><button class="jump" data-key="wild:24">双鸟分层 <time></time></button></div>
  </section>
  <aside class="nav" aria-label="课程导航">
   <div class="navTop">
-   <div class="search"><svg><use href="#i-search"/></svg><input id="searchBox" autocomplete="off" placeholder="搜索换图、学名、羽化…" aria-label="搜索全部章节和讲解"><button hidden id="clear" title="清除搜索" aria-label="清除搜索"><svg><use href="#i-close"/></svg></button><kbd id="slash">/</kbd></div>
-   <div class="tabs"><button id="chapters" aria-pressed="true">章节目录</button><button id="steps" aria-pressed="false">本章步骤</button><span id="total" class="figure" role="status">15 章</span></div>
+   <div class="search"><svg><use href="#i-search"/></svg><input id="searchBox" autocomplete="off" placeholder="搜索学名、林鸟、羽毛、分层…" aria-label="搜索全部章节和讲解"><button hidden id="clear" title="清除搜索" aria-label="清除搜索"><svg><use href="#i-close"/></svg></button><kbd id="slash">/</kbd></div>
+   <div class="tabs"><button id="chapters" aria-pressed="true">章节目录</button><button id="steps" aria-pressed="false">本章步骤</button><span id="total" class="figure" role="status">%%COUNT%% 章</span></div>
   </div>
   <div class="list" id="list"></div>
   <div class="keytips"><span><b>空格</b>播放或暂停</span><span><b>← →</b>跳转 5 秒</span><span><b>F</b>全屏</span></div>
@@ -116,7 +117,10 @@ dialog{background:white;border:none;width:min(460px,92vw);color:var(--ink);paddi
 const chapters=%%CHAPTERS%%, cues=%%CUES%%, files=%%FILES%%;
 const $=id=>document.getElementById(id), v=$('video'), player=$('player'), list=$('list'), search=$('searchBox');
 const pad=n=>String(n).padStart(2,'0'), tc=s=>pad(Math.floor(s/60))+':'+pad(Math.floor(s%60)), clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
-let ci=-1,si=-1,mode='chapters',filter='',lastChosen=0,source='',total=1336.633333,dragging=false,manual=0;
+let ci=-1,si=-1,mode='chapters',filter='',lastChosen=0,source='',total=%%TOTAL%%,dragging=false,manual=0;
+const route=new URLSearchParams(location.hash.slice(1));
+const target=cues.find(c=>c.key===route.get('step'))||chapters[route.get('chapter')];
+if(Number.isFinite(target?.start))lastChosen=target.start;
 function find(arr,now){let lo=0,hi=arr.length;while(hi-lo>1){let m=(lo+hi)>>1;if(arr[m].start<=now+.0005)lo=m;else hi=m}return lo}
 function icon(name){return '<svg aria-hidden="true"><use href="#i-'+name+'"></use></svg>'}
 function elem(tag,txt){let e=document.createElement(tag);if(txt!=null)e.textContent=txt;return e}
@@ -146,7 +150,7 @@ function render(scroll=true){
   const r=elem('button'), body=elem('span'), small=elem('small'), name=elem('strong');r.className='entry'+(sub?' step':'');r.dataset[sub?'step':'part']=i;
   if(!sub){
    const img=elem('img');img.src=x.img;img.alt='';r.append(img);textMatch(name,x.title,filter);
-   small.append(elem('time',tc(x.start)),elem('i'),document.createTextNode(i===0?'开场':i===14?'回顾':'第 '+pad(i)+' 章'))
+   small.append(elem('time',tc(x.start)),elem('i'),document.createTextNode(i===0?'开场':i===chapters.length-1?'回顾':'第 '+pad(i)+' 章'))
   }else{
    r.append(elem('time',tc(x.start)));textMatch(name,x.text,filter);
    if(hit)small.textContent=pad(x.id)+'  '+ch.title;
@@ -220,8 +224,9 @@ $('scrub').addEventListener('pointerleave',()=>{$('hoverTime').hidden=true});
 v.addEventListener('timeupdate',()=>update());v.onplay=v.onpause=state;v.onended=()=>{state();player.classList.add('ended');update()};
 v.onloadedmetadata=()=>{
  if(!Number.isFinite(v.duration))return;
- if(Math.abs(v.duration-1336.63333)>1){v.pause();$('filehint').textContent='所选视频的时长不符。请选择 22 分 17 秒的叠映拼图教程。';$('failed').hidden=false;return}
- total=v.duration;$('failed').hidden=true;$('dur').textContent=tc(Math.round(total));$('seek').max=total;v.playbackRate=Number($('rate').value);update()
+ if(Math.abs(v.duration-%%TOTAL%%)>1){v.pause();$('filehint').textContent='所选视频的时长不符。请选择时长为 %%DURATION%% 的叠映拼图教程。';$('failed').hidden=false;return}
+ total=v.duration;$('failed').hidden=true;$('dur').textContent=tc(Math.round(total));$('seek').max=total;v.playbackRate=Number($('rate').value);
+ if(lastChosen>0)go(lastChosen);else update()
 };
 v.onerror=()=>{$('failed').hidden=false};
 $('picker').onchange=e=>{let f=e.target.files[0];if(!f)return;if(source)URL.revokeObjectURL(source);source=URL.createObjectURL(f);v.src=source;v.load();e.target.value=''};
@@ -241,6 +246,6 @@ document.addEventListener('click',e=>{
  if(e.detail&&b&&b.matches('.entry,.jump,.bar button,.tabs button,#prev,#next'))b.blur();
 });
 player.style.setProperty('--cover','url("'+v.poster+'")');
-v.src='叠映拼图使用教程.mp4';update(0);state()
+v.src='叠映拼图使用教程.mp4';update(lastChosen);state()
 </script>
 </body></html>

@@ -1,0 +1,6 @@
+# Additional dependencies for the optional, local evaluation only
+-r ../requirements.txt
+pillow==13.0.0
+scipy==1.18.1
+pyarrow==26.0.1
+pycocotools==2.0.11

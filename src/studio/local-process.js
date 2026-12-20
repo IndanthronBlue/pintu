@@ -90,6 +90,39 @@ function prepareSourceTile(d,src,ox,oy){
   for(let i=0;i<coverage.length;i++)seed[i]=coverage[i]*255;
   return {w,h,seed,rgba,style:d.style,automatic:!!d.auto};
 }
+// Trim unused margins for short strokes. Keep 64 px of real context around
+// all written pixels and align to the network's three stride-two layers.
+function edgeWindow(gate,b,ox,oy){
+  let l=512,t=512,r=0,bottom=0;
+  for(let y=Math.max(oy+64,b.y);y<Math.min(b.y+b.h,oy+448);y++){
+    for(let x=Math.max(ox+64,b.x);x<Math.min(b.x+b.w,ox+448);x++){
+      if(!gate[(y-b.y)*b.w+x-b.x])continue;
+      l=Math.min(l,x-ox);t=Math.min(t,y-oy);
+      r=Math.max(r,x+1-ox);bottom=Math.max(bottom,y+1-oy);
+    }
+  }
+  if(!r)return null;
+  const x=(l-64)&~7,y=(t-64)&~7;
+  return {x,y,w:((r+71)&~7)-x,h:((bottom+71)&~7)-y};
+}
+async function featherProposal(input,signal,window){
+  const {x,y,w,h}=window,n=w*h;
+  const seed=new Uint8ClampedArray(n),rgba=new Uint8ClampedArray(4*n);
+  for(let v=0;v<h;v++){
+    const j=(v+y)*512+x;
+    seed.set(input.seed.subarray(j,j+w),v*w);
+    rgba.set(input.rgba.subarray(j*4,(j+w)*4),v*w*4);
+  }
+  const [m]=await inference('edge',{w,h,seed,rgba},signal,()=>{});
+  if(!m||m.alpha.length!==2*n)throw Error('未返回有效精修结果');
+  if(n===512*512)return m.alpha;
+  const result=new Uint8ClampedArray(2*512*512);
+  for(let plane=0;plane<2;plane++)for(let v=0;v<h;v++){
+    const j=plane*n+v*w;
+    result.set(m.alpha.subarray(j,j+w),plane*512*512+(v+y)*512+x);
+  }
+  return result;
+}
 function mergePrediction(patch,data,x0,y0,left,top){
   const {x,y,w,h,bytes}=patch;
   const right=Math.min(x+w,x0+384),bottom=Math.min(y+h,y0+384);
@@ -115,7 +148,10 @@ async function runLocal(){
   d.busy=true;d.warning='';d.status='正在读取原片';syncDraft(false);
   try{
     await pause();abortIfNeeded(signal);
-    if(d.enhanced){
+    if(d.learned){
+      if(!embedded&&!memory.has('wasm')&&!approved.has('wasm'))throw Error('请先确认计算引擎下载');
+      await getModels(neededModels('edge'),signal,(_,text)=>progress(text));
+    }else if(d.enhanced){
       if(!memory.has('matte')||!embedded&&!memory.has('wasm')&&!approved.has('wasm'))throw Error('请先选择本地增强模型并确认运行组件');
       await getModels(['wasm'],signal,(_,text)=>progress(text));
     }
@@ -128,7 +164,10 @@ async function runLocal(){
         if(!valid())return;
         progress('原片精修 · '+(++done)+' / '+count+' 块');
         await pause();abortIfNeeded(signal);
+        const area=d.learned&&edgeWindow(gate,b,x-64,y-64);
+        if(d.learned&&!area)continue;
         const input=prepareSourceTile(d,image.src,x-64,y-64);
+        if(d.learned)input.neural=await featherProposal(input,signal,area);
         if(d.enhanced)input.proposal=await matteProposal(input,signal,gate,b,x-64,y-64);
         const pixels=await worker.run(input,signal);
         mergePrediction(patch,pixels,x,y,ix,iy);
@@ -147,17 +186,33 @@ async function runLocal(){
       }
     }
     if(!valid())return;
-    d.results=results;d.before=false;d.hideMarks=true;d.status='';
-    if(!results.some(r=>r.changes)){
+    const changed=results.some(r=>r.changes);
+    d.status='';
+    if(!changed&&restorePreview(d)){
+      d.warning='新的计算没有可用变化，已保留上次精修预览。';
+      return;
+    }
+    // Keep independently unchecked regions off when comparing the models.
+    for(const [i,r] of results.entries()){
+      const previous=d.savedPreview?.results[i];
+      if(previous?.changes&&!previous.on)r.on=false;
+    }
+    delete d.savedPreview;
+    d.results=results;d.before=false;d.hideMarks=true;
+    if(!changed){
       d.warning='这里缺少可区分的背景，或已全部保护。请把主体和邻近背景一起圈入。';
       if(d.auto){d.paths=[];d.hideMarks=d.auto=false}
     }
     if(showBase==='original')showBase='scene';
   }catch(e){
     if(!valid())return;
-    if(d.enhanced){
-      d.enhanced=false;stopEngine();
-      d.warning='增强模型未完成，已切回基础精修。'+(e.message||'请释放内存后再试');
+    if(d.savedPreview){
+      if(d.enhanced||d.learned)stopEngine();
+      restorePreview(d);
+      d.warning='重新计算未完成，已保留上次精修预览。'+(e.message||'请稍后再试');
+    }else if(d.enhanced||d.learned){
+      d.enhanced=d.learned=false;stopEngine();
+      d.warning='模型未完成，已切回基础精修。'+(e.message||'请释放内存后再试');
     }else d.warning=(e.message||'处理失败')+'。原结果已保留，可缩小范围再试。';
     d.status='';
   }finally{

@@ -19,6 +19,16 @@ function inputRect(frame){
   const {x,y,w,h}=frame;
   return clipFrame({x:x-.1*w,y:y-.1*h,w:w*1.2,h:h*1.2});
 }
+// An individual is analysed in its own local crop. Compose that crop with
+// the photographer's frame before any comparison, retouching or saving.
+function animalOptions(candidates,rect){
+  return candidates.map(({crop,...mask})=>{
+    if(!crop)return {...mask,rect};
+    const region=clipFrame({x:rect.x+crop.x*rect.w,y:rect.y+crop.y*rect.h,
+      w:crop.w*rect.w,h:crop.h*rect.h});
+    return {...mask,rect:region};
+  });
+}
 function changeFrame(frame,delta,handle){
   const {x,y,w,h}=frame;
   if(handle==='move')return {x:clamp(x+delta.x,0,1-w),y:clamp(y+delta.y,0,1-h),w,h};

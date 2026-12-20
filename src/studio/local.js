@@ -8,11 +8,12 @@ function startLocal(auto=false,parent=null){
   if(parent?!input:!l.mask)return;
   if(parent){
     endPeek();stopDraft(parent);
-    if(engine?.model==='point')stopEngine();
+    if(engine?.model==='point'||engine?.model==='wild')stopEngine();
   }
   const photo=picStore.get(l.key);
   if(engine?.model==='quick'&&(photo.w*photo.h>20000000||matchMedia('(pointer:coarse)').matches))stopEngine();
-  draftAI={...newDraft('local',l),parent,input,create:!!parent?.create,paths:[],mode:'rect',style:'hair',size:80,results:[],amount:100,clean:35,enhanced:false};
+  draftAI={...newDraft('local',l),parent,input,create:!!parent?.create,paths:[],mode:'rect',style:'hair',size:80,results:[],amount:100,clean:35,
+    enhanced:false,learned:embedded||memory.has('wasm')};
   tool='move';aiTool='';aiNew=showGhost=false;panel='ai';showBase='original';
   $('sPointer').hidden=true;
   if(auto){
@@ -28,7 +29,7 @@ function backToSelection(){
   const d=draftAI;
   if(!validDraft(d)||!d.parent)return;
   stopDraft(d);endPeek();
-  if(engine?.model==='matte')stopEngine();
+  if(engine?.model==='matte'||engine?.model==='edge')stopEngine();
   draftAI=d.parent;tool='move';showBase='scene';$('sPointer').hidden=true;syncDraft(true,true);
 }
 function localReady(d){return d.results.some(r=>r.on)&&(d.amount>0||d.clean>0)&&!d.before}
@@ -62,7 +63,8 @@ function localTools(d){
   const plan=localPlan(d),ready=!!d.results.length;
   const back=d.parent?row(link('aiBack','‹ 返回识别')+grow+chip('抠图和精修一起应用'),'sReturn'):'';
   if(d.auto&&!ready)return back+group('自动修边',draftStatus(d)+
-    note('在轮廓附近选取了 '+plan.count+' 个计算块。只在背景容易分辨的地方调整，复杂纹理优先保留原结果。')+
+    note('在轮廓附近选取了 '+plan.count+' 个计算块。'+(d.learned?'羽毛与毛发模型正在核对原片纹理，自动降低不确定区域的强度。':'基础精修根据局部颜色调整边缘。'))+
+    (!d.busy?enhancementTools(d):'')+
     row(btn('cancel','取消','',null,'sBtn sGrow')+btn(d.busy?'aiStop':'localRun',d.busy?'停止计算':'重新计算','',null,'sBtn sGrow'),'sGap'))+
     group('对照检查',inspectionTools());
   const shields=d.paths.length-plan.zones.length;
@@ -80,7 +82,9 @@ function localTools(d){
   let html='';
   if(ready){
     const choices=d.results.map((r,i)=>btn('localToggle',(r.on?'✓ ':'')+(d.auto?'自动修边':'区域 '+(i+1))+(r.changes?'':' · 已跳过'),'',r.on,'',!r.changes,i)).join('');
-    html=group('精修对照',draftStatus(d)+`<div class="sChips">${choices}</div>`+
+    html=group('精修对照',draftStatus(d)+row(chip(d.enhanced?'ViTMatte':d.learned?'羽毛与毛发模型':'基础精修')+
+      grow+(d.style==='hair'&&!d.enhanced?link('localRecompute',d.learned?'改用基础精修':'改用羽毛模型','',d.busy):''))+
+      `<div class="sChips">${choices}</div>`+
       row(btn('aiBefore',d.before?'查看精修':'查看修前','',d.before,'sBtn sGrow')+link('localEdit',d.auto?'改为手动圈选':'调整范围'),'sGap')+
       note(d.auto?'已沿轮廓进行原片精修。建议放大检查细毛、羽尖和背景缝隙。':'仅勾选区域会应用。关闭不满意的区域，或将透明度调整设为 0 只去杂色。')+
       localControls(d)+row(btn('cancel','取消','',null,'sBtn sGrow')+btn('confirm',applyLabel(d),'Check',null,'primary sGrow',!draftReady(d)),'sGap'));
@@ -190,7 +194,10 @@ Object.assign(actions,{
   aiToEdge:()=>startLocal(true,draftAI),aiBack:backToSelection,
   localStart:()=>startLocal(),localAuto:()=>startLocal(true),localRun:runLocal,
   localMode:k=>{const d=draftAI;if(!d.busy){d.mode=k;d.hideMarks=false;tool='move';syncDraft(false)}},
-  localStyle:k=>{const d=draftAI;if(!d.busy){d.style=k;d.amount=100;d.clean=k==='hard'?12:35;syncDraft(false)}},
+  localStyle:k=>{const d=draftAI;if(!d.busy){
+    d.style=k;d.amount=100;d.clean=k==='hard'?12:35;
+    d.learned=k==='hair'&&!d.enhanced&&(embedded||memory.has('wasm'));syncDraft(false);
+  }},
   localUnprotect:()=>commitPaths(draftAI.paths.filter(p=>p.kind!=='shield')),
   localToggle:i=>{const d=draftAI,r=d.results[i];r.on=!r.on;d.before=false;syncDraft()},
   localEdit:()=>{const d=draftAI;if(d.auto){d.paths=[];d.auto=false}d.results=[];d.before=d.hideMarks=false;d.warning=d.status='';showBase='original';syncDraft(true,true)},

@@ -22,5 +22,17 @@
     "sha": "cb90b279f549d2cab7fd6e20c38522438c65d84bdcca3d2a764cff7d857fdce2",
     "file": "prompt_encoder_mask_decoder_quantized.onnx",
     "size": 4903810
+  },
+  "wild": {
+    "label": "野生动物分割",
+    "sha": "ec5a1bd563b50ce8e4db4954877e87ca90892000288cb1cc1604a7130cb7752d",
+    "file": "rtmdet-ins-s-animals.onnx",
+    "size": 11961814
+  },
+  "edge": {
+    "label": "羽毛与毛发精修",
+    "sha": "6ff6be85af95d54fa64566d021f83d4f04a8501b1a75e40f502f60c6df402089",
+    "file": "feather-fur-v1.onnx",
+    "size": 243855
   }
 }

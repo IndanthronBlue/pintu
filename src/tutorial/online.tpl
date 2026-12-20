@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="dieying-video-sha256" content="%%FILMHASH%%">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>叠映拼图 · 鸟类摄影实操教程</title>
 <link rel="icon" href="%%LOGO%%">
@@ -53,6 +54,7 @@ dialog{background:white;border:none;width:min(460px,92vw);color:var(--ink);paddi
 @media(max-width:355px){.tools svg,.brand img,#nextStep{display:none}.btn{font-size:12px;padding:6px}.bar .figure{letter-spacing:0;font-size:11px}.keytips{display:none}}
 .info,.info span,.info a,#resume{display:flex;align-items:center}
 .info{justify-content:space-between;font-size:13px;gap:8px;flex-wrap:wrap;margin:8px 0 15px}
+.info .downloads{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .info span{color:#5a726e;gap:8px}.info i{width:3px;height:3px;border-radius:100%;background:#90a29e}
 .info a,#restart{font-weight:600;gap:6px;color:#175449}.info a:hover,#restart:hover{text-decoration:underline;text-underline-offset:3px}
 .info svg{width:16px;height:16px}.info small{font-weight:400;color:#5a726e;font-size:12px}
@@ -92,18 +94,18 @@ dialog{background:white;border:none;width:min(460px,92vw);color:var(--ink);paddi
  <section class="left" aria-label="教程视频">
   <div id="player" class="player paused first">
    <div class="screen">
-    <video id="video" playsinline preload="none" poster="%%POSTER%%" aria-label="叠映拼图 V1.3 使用教程，含中文语音与字幕"></video>
+    <video id="video" playsinline preload="none" poster="%%POSTER%%" aria-label="叠映拼图 V1.4 使用教程，含中文语音与字幕"></video>
     <button id="big" class="playBig" title="播放" aria-label="播放"><svg><use href="#i-play"/></svg></button>
     <div id="loading" role="status" hidden>正在加载本章…</div>
     <div id="failed" class="failed" hidden><strong>本章未能加载</strong><p>请检查网络后重试，或下载完整高清版。</p><button id="retry" class="btn">重新加载</button></div>
    </div>
    <div class="controls">
-    <div class="scrub" id="scrub"><div class="scrubBg"><div id="elapsed"></div><div id="markers"></div></div><output hidden id="hoverTime"></output><input type="range" id="seek" min="0" max="1336.633" value="0" step="0.05" aria-label="播放进度"></div>
+    <div class="scrub" id="scrub"><div class="scrubBg"><div id="elapsed"></div><div id="markers"></div></div><output hidden id="hoverTime"></output><input type="range" id="seek" min="0" max="%%TOTAL%%" value="0" step="0.05" aria-label="播放进度"></div>
     <div class="bar">
      <button id="play" class="mainPlay" aria-label="播放" title="播放或暂停（空格）"><svg><use href="#i-play"/></svg></button>
      <button id="prevStep" aria-label="上一步" title="上一步"><svg><use href="#i-back"/></svg></button>
      <button id="nextStep" aria-label="下一步" title="下一步"><svg><use href="#i-skip"/></svg></button>
-     <div class="figure"><b id="cur">00:00</b> / <span id="dur">22:17</span></div>
+     <div class="figure"><b id="cur">00:00</b> / <span id="dur">%%DURATION%%</span></div>
      <div class="space"></div>
      <button id="mute" aria-label="静音" title="静音或取消静音"><svg><use href="#i-vol"/></svg></button>
      <input type="range" min="0" max="1" value="1" step=".01" id="vol" aria-label="音量">
@@ -115,13 +117,13 @@ dialog{background:white;border:none;width:min(460px,92vw);color:var(--ink);paddi
   <div id="resume" hidden><span>上次看到 <b id="last"></b></span><button id="restart">从头播放</button></div>
   <div class="now"><span class="chapterNum figure" id="num">00</span><h1 id="current">成图预览</h1><div class="space"></div><button class="round" id="prev" title="上一章" aria-label="上一章"><svg><use href="#i-prev"/></svg></button><button class="round" id="next" title="下一章" aria-label="下一章"><svg><use href="#i-next"/></svg></button></div>
   <p id="desc"></p>
-  <div class="info"><span>1080p <i></i> 普通话 <i></i> 中文字幕</span><a id="download" href="https://github.com/IndanthronBlue/pintu/releases/download/tutorial-v1.3/dieying-tutorial-1080p.mp4" rel="noopener noreferrer" target="_blank" title="下载 1080p 完整视频，约 203 MB"><svg><use href="#i-down"/></svg>下载完整高清版<small>203 MB</small></a></div>
-  <div class="quick"><small>快速定位</small><button class="jump" data-key="labels:17">批量填学名 <time>06:20</time></button><button class="jump" data-key="free:6">拖动换图 <time>09:42</time></button><button class="jump" data-key="free:31">调整曲线 <time></time></button><button class="jump" data-key="cut:8">一键抠图 <time>17:37</time></button></div>
+  <div class="info"><span>1080p <i></i> 普通话 <i></i> 中文字幕</span><div class="downloads"><a id="download" href="https://github.com/IndanthronBlue/pintu/releases/download/tutorial-v1.4/dieying-tutorial-1080p.mp4" rel="noopener noreferrer" target="_blank" title="下载 1080p 完整视频，约 %%FILMSIZE%%"><svg><use href="#i-down"/></svg>下载完整高清版<small>%%FILMSIZE%%</small></a><a id="offlineDownload" href="https://github.com/IndanthronBlue/pintu/releases/download/tutorial-v1.4/dieying-offline-v1.4.zip" target="_blank" rel="noopener noreferrer" title="下载离线编辑器、完整教程和导航"><svg><use href="#i-down"/></svg>下载离线版<small>含视频和导航</small></a></div></div>
+  <div class="quick"><small>快速定位</small><button class="jump" data-key="labels:17">批量填学名 <time></time></button><button class="jump" data-key="free:6">拖动换图 <time></time></button><button class="jump" data-key="free:31">调整曲线 <time></time></button><button class="jump" data-key="cut:8">一键抠图 <time></time></button><button class="jump" data-key="cut:13">羽毛修边 <time></time></button><button class="jump" data-key="cut:27">保护笔 <time></time></button><button class="jump" data-key="wild:3">林鸟识别 <time></time></button><button class="jump" data-key="wild:24">双鸟分层 <time></time></button></div>
  </section>
  <aside class="nav" aria-label="课程导航">
   <div class="navTop">
-   <div class="search"><svg><use href="#i-search"/></svg><input id="searchBox" autocomplete="off" placeholder="搜索换图、学名、羽化…" aria-label="搜索全部章节和讲解"><button hidden id="clear" title="清除搜索" aria-label="清除搜索"><svg><use href="#i-close"/></svg></button><kbd id="slash">/</kbd></div>
-   <div class="tabs"><button id="chapters" aria-pressed="true">章节目录</button><button id="steps" aria-pressed="false">本章步骤</button><span id="total" class="figure" role="status">15 章</span></div>
+   <div class="search"><svg><use href="#i-search"/></svg><input id="searchBox" autocomplete="off" placeholder="搜索学名、林鸟、羽毛、分层…" aria-label="搜索全部章节和讲解"><button hidden id="clear" title="清除搜索" aria-label="清除搜索"><svg><use href="#i-close"/></svg></button><kbd id="slash">/</kbd></div>
+   <div class="tabs"><button id="chapters" aria-pressed="true">章节目录</button><button id="steps" aria-pressed="false">本章步骤</button><span id="total" class="figure" role="status">%%COUNT%% 章</span></div>
   </div>
   <div class="list" id="list"></div>
   <div class="keytips"><span><b>空格</b>播放或暂停</span><span><b>← →</b>跳转 5 秒</span><span><b>F</b>全屏</span></div>
@@ -164,7 +166,7 @@ function render(scroll=true){
   const r=elem('button'), body=elem('span'), small=elem('small'), name=elem('strong');r.className='entry'+(sub?' step':'');r.dataset[sub?'step':'part']=i;
   if(!sub){
    const img=elem('img');img.src=x.img;img.alt='';r.append(img);textMatch(name,x.title,filter);
-   small.append(elem('time',tc(x.start)),elem('i'),document.createTextNode(i===0?'开场':i===14?'回顾':'第 '+pad(i)+' 章'))
+   small.append(elem('time',tc(x.start)),elem('i'),document.createTextNode(i===0?'开场':i===chapters.length-1?'回顾':'第 '+pad(i)+' 章'))
   }else{
    r.append(elem('time',tc(x.start)));textMatch(name,x.text,filter);
    if(hit)small.textContent=pad(x.id)+'  '+ch.title;
@@ -232,9 +234,13 @@ document.addEventListener('keydown',e=>{
 for(let f of files){let a=elem('a');a.className='fileRow';a.href=f.uri;a.download=f.name;a.append(elem('span',f.label),elem('small',f.type));a.insertAdjacentHTML('beforeend',icon('down'));$('files').append(a)}
 const film=$('download').cloneNode(true);
 film.removeAttribute('id');film.className='fileRow';
-film.replaceChildren(elem('span','完整高清教程'),elem('small','MP4 · 203 MB'));
+film.replaceChildren(elem('span','完整高清教程'),elem('small','MP4 · %%FILMSIZE%%'));
 film.insertAdjacentHTML('beforeend',icon('down'));
-$('files').after(film);$('bundle').lastChild.textContent='下载跟练资料包（不含视频）';
+const kit=film.cloneNode(true);
+kit.href=$('offlineDownload').href;
+kit.title='下载离线编辑器、完整教程和导航';
+kit.firstChild.textContent='离线编辑器、视频和导航';kit.children[1].textContent='ZIP';
+$('files').after(film,kit);$('bundle').lastChild.textContent='下载跟练资料包（不含视频）';
 $('resources').onclick=()=>{$('dialog').showModal()};$('close').onclick=()=>$('dialog').close();
 $('dialog').addEventListener('click',e=>{if(e.target===$('dialog')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)e.target.close()}});
 document.addEventListener('click',e=>{

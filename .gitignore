@@ -19,3 +19,11 @@
 *.RAF
 *.ORF
 *.RW2
+__pycache__/
+*.py[cod]
+*.pt
+*.pth
+*.npy
+*.parquet
+/.venv/
+/training/runs/

@@ -25,7 +25,8 @@ function worker() {
     .replace('(await import(/*webpackIgnore:true*/e)).default', 'ortWasmThreaded')
     .replace(/\/\/# sourceMappingURL=.*/, '');
   if (!runtime.includes('=>ortWasmThreaded,')) throw Error('Unsupported ONNX Runtime bundle');
-  return script('sSegWorker', factory + '\n' + runtime + '\n' + read('src/studio/segment-worker.js'));
+  return script('sSegWorker', [factory, runtime, read('src/studio/wildlife-worker.js'),
+    read('src/studio/edge-worker.js'), read('src/studio/segment-worker.js')].join('\n'));
 }
 
 function models(embed) {

@@ -37,13 +37,32 @@ function separatedOptions(m){
   });
   return [{...m,label:'全部主体'},...opts];
 }
+function candidateAt(items,u,displayW,displayH,radius){
+  let index=-1,value=65;
+  items.forEach((m,i)=>{
+    if(m.kind?m.kind!=='individual':!i)return;
+    const {rect,w,h}=m;
+    const dx=Math.max(1e-8,rect.w*displayW/w),dy=Math.max(1e-8,rect.h*displayH/h);
+    const x=Math.floor((u.x-rect.x)*w/rect.w),y=Math.floor((u.y-rect.y)*h/rect.h);
+    // Prefer direct hits. The halo is in screen pixels and cannot grow
+    // when the photo is rotated or a tiny animal has its own local crop.
+    const rx=Math.ceil(radius/dx),ry=Math.ceil(radius/dy);
+    for(let v=Math.max(0,y-ry);v<=Math.min(h-1,y+ry);v++){
+      for(let t=Math.max(0,x-rx);t<=Math.min(w-1,x+rx);t++){
+        const a=m.alpha[v*w+t];if(a<=65)continue;
+        const d=Math.hypot((t-x)*dx,(v-y)*dy);
+        const score=!d?256+a:66+(1-d/radius)*150+a*.14;
+        if(d<=radius&&score>value){index=i;value=score}
+      }
+    }
+  });
+  return index;
+}
 function selectCandidate(p){
-  if(!draftAI?.options?.[0]?.label)return;
-  const u=toUnit(active(),p),{rect,w,h}=draftAI.options[0];
-  const x=Math.floor((u.x-rect.x)*w/rect.w),y=Math.floor((u.y-rect.y)*h/rect.h);
-  if(x<0||y<0||x>=w||y>=h)return;
-  const index=draftAI.options.findIndex((a,i)=>i>0&&a.alpha[y*w+x]>65);
-  if(index>0)actions.variant(index);
+  if(!draftAI?.options?.[0]?.label||draftAI.busy)return;
+  const l=active(),k=unit(),radius=matchMedia('(pointer:coarse)').matches?10:5;
+  const index=candidateAt(draftAI.options,toUnit(l,p),l.w*k,l.h*k,radius);
+  if(index>=0)actions.variant(index);
 }
 const subjectCache=new WeakMap();
 function subjectThumb(l,preview=null){
